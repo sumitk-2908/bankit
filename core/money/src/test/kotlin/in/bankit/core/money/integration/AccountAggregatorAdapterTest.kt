@@ -9,30 +9,31 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class AccountAggregatorAdapterTest {
-
     private val adapter = SandboxAccountAggregatorAdapter()
 
     @Test
     fun fetchFinancialData_validConsent_returnsStructuredAccountData() {
-        val consent = ConsentArtifact(
-            id = "consent_valid",
-            consentHandle = "handle_1",
-            providerId = "SETU",
-            fipId = "FIP-SBI",
-            institutionName = "State Bank of India",
-            accountNumberMasked = "XX9921",
-            status = ConsentStatus.ACTIVE,
-            dataRangeStartEpochMillis = 1700000000000L,
-            dataRangeEndEpochMillis = 1705000000000L,
-            expireEpochMillis = 1710000000000L,
-            purposeText = "Financial Planning",
-        )
+        val consent =
+            ConsentArtifact(
+                id = "consent_valid",
+                consentHandle = "handle_1",
+                providerId = "SETU",
+                fipId = "FIP-SBI",
+                institutionName = "State Bank of India",
+                accountNumberMasked = "XX9921",
+                status = ConsentStatus.ACTIVE,
+                dataRangeStartEpochMillis = 1700000000000L,
+                dataRangeEndEpochMillis = 1705000000000L,
+                expireEpochMillis = 1710000000000L,
+                purposeText = "Financial Planning",
+            )
 
-        val request = AaFetchRequest(
-            consentId = consent.id,
-            dataRangeStartEpochMillis = 1700000000000L,
-            dataRangeEndEpochMillis = 1705000000000L,
-        )
+        val request =
+            AaFetchRequest(
+                consentId = consent.id,
+                dataRangeStartEpochMillis = 1700000000000L,
+                dataRangeEndEpochMillis = 1705000000000L,
+            )
 
         val result = adapter.fetchFinancialData(consent, request, currentTimeMillis = 1702000000000L)
         assertTrue(result.isSuccess)

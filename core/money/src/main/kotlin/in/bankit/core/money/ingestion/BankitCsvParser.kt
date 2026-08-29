@@ -108,7 +108,12 @@ object BankitCsvParser {
      * Detects delimiter by inspecting candidate characters in the first few non-blank lines.
      */
     fun detectDelimiter(content: String): Char {
-        val lines = content.lineSequence().filter { it.isNotBlank() }.take(5).toList()
+        val lines =
+            content
+                .lineSequence()
+                .filter { it.isNotBlank() }
+                .take(5)
+                .toList()
         if (lines.isEmpty()) return ','
 
         val candidates = charArrayOf(',', ';', '\t', '|')
@@ -130,14 +135,21 @@ object BankitCsvParser {
         val trimmed = value.trim()
         if (trimmed.isEmpty()) return trimmed
         val firstChar = trimmed[0]
-        return if (firstChar == '=' || firstChar == '+' || (firstChar == '-' && !trimmed.matches(Regex("^-[0-9.,]+$"))) || firstChar == '@') {
+        return if (firstChar == '=' ||
+            firstChar == '+' ||
+            (firstChar == '-' && !trimmed.matches(Regex("^-[0-9.,]+$"))) ||
+            firstChar == '@'
+        ) {
             "'$trimmed"
         } else {
             trimmed
         }
     }
 
-    private fun finalizeField(value: String, sanitizeFormulas: Boolean): String {
+    private fun finalizeField(
+        value: String,
+        sanitizeFormulas: Boolean,
+    ): String {
         val trimmed = value.trim()
         if (!sanitizeFormulas || trimmed.isEmpty()) {
             return trimmed
@@ -145,4 +157,3 @@ object BankitCsvParser {
         return sanitizeField(trimmed)
     }
 }
-

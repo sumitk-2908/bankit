@@ -57,9 +57,9 @@ fun TransactionsScreen(
     selectedAccountId: String?,
     onSelectAccount: (String?) -> Unit,
     onDeleteTransaction: (String) -> Unit,
-    onAdjustTransaction: (Transaction) -> Unit = {},
     isMasked: Boolean,
     modifier: Modifier = Modifier,
+    onAdjustTransaction: (Transaction) -> Unit = {},
 ) {
     var selectedTransactionForDetails by remember { mutableStateOf<Transaction?>(null) }
 

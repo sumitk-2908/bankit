@@ -1,7 +1,5 @@
 package `in`.bankit.app.ui
 
-import androidx.compose.foundation.background
-import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -18,7 +16,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.itemsIndexed
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.AlertDialog
 import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
@@ -64,31 +61,35 @@ private enum class WizardStep {
     COMMIT_SUMMARY,
 }
 
-private val HDFC_SAMPLE = """
+private val HDFC_SAMPLE =
+    """
 Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance
 25/08/2026,UPI-SWIGGY-423456789012,423456789012,25/08/2026,450.00,,45200.00
 26/08/2026,SALARY CREDIT FROM ACME CORP,SAL987654,26/08/2026,,75000.00,120200.00
 27/08/2026,AMAZON PAY INDIA UPI,987654321098,27/08/2026,1299.00,,118901.00
-""".trimIndent()
+    """.trimIndent()
 
-private val SBI_SAMPLE = """
+private val SBI_SAMPLE =
+    """
 Txn Date,Value Date,Description,Ref No./Cheque No.,Debit,Credit,Balance
 25-08-2026,25-08-2026,TRANSFER TO ZOMATO UPI,UPI456789012345,350.00,,32000.00
 26-08-2026,26-08-2026,DIVIDEND RECEIVED TCS,DIV123456,,1200.00,33200.00
 27-08-2026,27-08-2026,UBER RIDE BANGALORE,TXN78901234,420.00,,32780.00
-""".trimIndent()
+    """.trimIndent()
 
-private val ICICI_SAMPLE = """
+private val ICICI_SAMPLE =
+    """
 Transaction Date,Value Date,Cheque Number,Transaction Remarks,Withdrawal Amount (INR),Deposit Amount (INR),Balance (INR)
 25/08/2026,25/08/2026,000000,UPI/BLINKIT/987654,650.00,,24500.00
 26/08/2026,26/08/2026,000000,INTEREST CREDIT,,350.00,24850.00
-""".trimIndent()
+    """.trimIndent()
 
-private val AXIS_SAMPLE = """
+private val AXIS_SAMPLE =
+    """
 Tran Date,CHQNO,PARTICULAR,DR,CR,BAL
 25-08-2026,-,NETFLIX SUBSCRIPTION,649.00,,18500.00
 26-08-2026,-,CASH DEPOSIT CDM,,5000.00,23500.00
-""".trimIndent()
+    """.trimIndent()
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -118,17 +119,19 @@ fun ImportWizardDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.90f),
+            modifier =
+                Modifier
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.90f),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 // Header & Step Indicator
@@ -181,13 +184,14 @@ fun ImportWizardDialog(
                                     selectedAdapterId = selectedAdapterId,
                                     onSelectAdapterId = {
                                         selectedAdapterId = it
-                                        csvInputText = when (it) {
-                                            "hdfc_bank_csv" -> HDFC_SAMPLE
-                                            "sbi_bank_csv" -> SBI_SAMPLE
-                                            "icici_bank_csv" -> ICICI_SAMPLE
-                                            "axis_bank_csv" -> AXIS_SAMPLE
-                                            else -> HDFC_SAMPLE
-                                        }
+                                        csvInputText =
+                                            when (it) {
+                                                "hdfc_bank_csv" -> HDFC_SAMPLE
+                                                "sbi_bank_csv" -> SBI_SAMPLE
+                                                "icici_bank_csv" -> ICICI_SAMPLE
+                                                "axis_bank_csv" -> AXIS_SAMPLE
+                                                else -> HDFC_SAMPLE
+                                            }
                                     },
                                 )
                             }
@@ -243,12 +247,20 @@ fun ImportWizardDialog(
                         OutlinedButton(
                             onClick = {
                                 errorMessage = null
-                                currentStep = when (currentStep) {
-                                    WizardStep.INPUT_CSV -> WizardStep.SELECT_SOURCE
-                                    WizardStep.COLUMN_MAPPING -> WizardStep.INPUT_CSV
-                                    WizardStep.PREVIEW_REVIEW -> if (selectedAdapterId == "generic_csv") WizardStep.COLUMN_MAPPING else WizardStep.INPUT_CSV
-                                    else -> WizardStep.SELECT_SOURCE
-                                }
+                                currentStep =
+                                    when (currentStep) {
+                                        WizardStep.INPUT_CSV -> WizardStep.SELECT_SOURCE
+                                        WizardStep.COLUMN_MAPPING -> WizardStep.INPUT_CSV
+                                        WizardStep.PREVIEW_REVIEW ->
+                                            if (selectedAdapterId ==
+                                                "generic_csv"
+                                            ) {
+                                                WizardStep.COLUMN_MAPPING
+                                            } else {
+                                                WizardStep.INPUT_CSV
+                                            }
+                                        else -> WizardStep.SELECT_SOURCE
+                                    }
                             },
                         ) {
                             Text("Back")
@@ -337,13 +349,14 @@ fun ImportWizardDialog(
                                     coroutineScope.launch {
                                         isLoading = true
                                         try {
-                                            val adapterName = when (selectedAdapterId) {
-                                                "hdfc_bank_csv" -> "HDFC Statement"
-                                                "sbi_bank_csv" -> "SBI Statement"
-                                                "icici_bank_csv" -> "ICICI Statement"
-                                                "axis_bank_csv" -> "Axis Statement"
-                                                else -> "Custom CSV"
-                                            }
+                                            val adapterName =
+                                                when (selectedAdapterId) {
+                                                    "hdfc_bank_csv" -> "HDFC Statement"
+                                                    "sbi_bank_csv" -> "SBI Statement"
+                                                    "icici_bank_csv" -> "ICICI Statement"
+                                                    "axis_bank_csv" -> "Axis Statement"
+                                                    else -> "Custom CSV"
+                                                }
                                             onCommitCandidates(selectedAccountId, adapterName, candidates, null)
                                             commitSuccessCount = selectedCount
                                             currentStep = WizardStep.COMMIT_SUMMARY
@@ -412,24 +425,32 @@ private fun StepSelectSource(
 
         Text("Select Bank Format / Adapter:", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
 
-        val bankOptions = listOf(
-            Pair("hdfc_bank_csv", "HDFC Bank Statement CSV"),
-            Pair("sbi_bank_csv", "State Bank of India (SBI) CSV"),
-            Pair("icici_bank_csv", "ICICI Bank Statement CSV"),
-            Pair("axis_bank_csv", "Axis Bank Statement CSV"),
-            Pair("generic_csv", "Custom CSV with Column Mapping"),
-        )
+        val bankOptions =
+            listOf(
+                Pair("hdfc_bank_csv", "HDFC Bank Statement CSV"),
+                Pair("sbi_bank_csv", "State Bank of India (SBI) CSV"),
+                Pair("icici_bank_csv", "ICICI Bank Statement CSV"),
+                Pair("axis_bank_csv", "Axis Bank Statement CSV"),
+                Pair("generic_csv", "Custom CSV with Column Mapping"),
+            )
 
         bankOptions.forEach { (id, label) ->
             val isSelected = selectedAdapterId == id
             Card(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .clickable { onSelectAdapterId(id) },
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .clickable { onSelectAdapterId(id) },
                 shape = RoundedCornerShape(12.dp),
-                colors = CardDefaults.cardColors(
-                    containerColor = if (isSelected) MaterialTheme.colorScheme.primaryContainer else MaterialTheme.colorScheme.surfaceVariant,
-                ),
+                colors =
+                    CardDefaults.cardColors(
+                        containerColor =
+                            if (isSelected) {
+                                MaterialTheme.colorScheme.primaryContainer
+                            } else {
+                                MaterialTheme.colorScheme.surfaceVariant
+                            },
+                    ),
             ) {
                 Row(
                     modifier = Modifier.padding(16.dp),
@@ -567,7 +588,11 @@ private fun StepPreviewReview(
             horizontalArrangement = Arrangement.SpaceBetween,
             verticalAlignment = Alignment.CenterVertically,
         ) {
-            Text("Review Parsed Records (${candidates.size} found)", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+            Text(
+                "Review Parsed Records (${candidates.size} found)",
+                style = MaterialTheme.typography.titleMedium,
+                fontWeight = FontWeight.SemiBold,
+            )
             if (duplicatesCount > 0) {
                 Surface(
                     shape = RoundedCornerShape(8.dp),
@@ -608,11 +633,12 @@ private fun CandidateRowItem(
     onToggle: () -> Unit,
 ) {
     val isDuplicate = candidate.duplicateMatch.status != DuplicateMatchStatus.UNIQUE
-    val cardColor = if (isDuplicate) {
-        MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
-    } else {
-        MaterialTheme.colorScheme.surfaceVariant
-    }
+    val cardColor =
+        if (isDuplicate) {
+            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.2f)
+        } else {
+            MaterialTheme.colorScheme.surfaceVariant
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -620,9 +646,10 @@ private fun CandidateRowItem(
         colors = CardDefaults.cardColors(containerColor = cardColor),
     ) {
         Row(
-            modifier = Modifier
-                .fillMaxWidth()
-                .padding(12.dp),
+            modifier =
+                Modifier
+                    .fillMaxWidth()
+                    .padding(12.dp),
             verticalAlignment = Alignment.CenterVertically,
         ) {
             Checkbox(
@@ -647,7 +674,14 @@ private fun CandidateRowItem(
                         money = candidate.parsedRecord.amount,
                         isMasked = isMasked,
                         style = MaterialTheme.typography.bodyMedium,
-                        color = if (candidate.parsedRecord.type == TransactionType.INCOME) MaterialTheme.colorScheme.primary else MaterialTheme.colorScheme.onSurface,
+                        color =
+                            if (candidate.parsedRecord.type ==
+                                TransactionType.INCOME
+                            ) {
+                                MaterialTheme.colorScheme.primary
+                            } else {
+                                MaterialTheme.colorScheme.onSurface
+                            },
                     )
                 }
 
@@ -687,9 +721,10 @@ private fun StepCommitSummary(
     onDone: () -> Unit,
 ) {
     Column(
-        modifier = Modifier
-            .fillMaxSize()
-            .padding(24.dp),
+        modifier =
+            Modifier
+                .fillMaxSize()
+                .padding(24.dp),
         verticalArrangement = Arrangement.Center,
         horizontalAlignment = Alignment.CenterHorizontally,
     ) {

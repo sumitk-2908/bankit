@@ -12,7 +12,6 @@ class SecurityEnvironmentDetector(
         KeyStore.getDefaultType().let { default -> listOf(default, "AndroidKeyStore") }
     },
 ) {
-
     fun detectEnvironmentSecurity(): EnvironmentSecurityStatus {
         val rootBinaries = checkRootBinaries()
         val isTestKeys = checkTestKeys()
@@ -40,19 +39,20 @@ class SecurityEnvironmentDetector(
     }
 
     private fun checkRootBinaries(): List<String> {
-        val candidates = listOf(
-            "/system/bin/su",
-            "/system/xbin/su",
-            "/sbin/su",
-            "/vendor/bin/su",
-            "/system/sd/xbin/su",
-            "/system/bin/failsafe/su",
-            "/data/local/xbin/su",
-            "/data/local/bin/su",
-            "/data/local/su",
-            "/system/app/Superuser.apk",
-            "/system/app/SuperSU.apk",
-        )
+        val candidates =
+            listOf(
+                "/system/bin/su",
+                "/system/xbin/su",
+                "/sbin/su",
+                "/vendor/bin/su",
+                "/system/sd/xbin/su",
+                "/system/bin/failsafe/su",
+                "/data/local/xbin/su",
+                "/data/local/bin/su",
+                "/data/local/su",
+                "/system/app/Superuser.apk",
+                "/system/app/SuperSU.apk",
+            )
         return candidates.filter { path ->
             runCatching { fileExists(path) }.getOrDefault(false)
         }
@@ -63,11 +63,10 @@ class SecurityEnvironmentDetector(
         return tags != null && tags.contains("test-keys")
     }
 
-    private fun checkHardwareKeystore(): Boolean {
-        return runCatching {
+    private fun checkHardwareKeystore(): Boolean =
+        runCatching {
             keyStoreProviders().any { it.equals("AndroidKeyStore", ignoreCase = true) }
         }.getOrDefault(true)
-    }
 
     companion object {
         val DEFAULT = SecurityEnvironmentDetector()

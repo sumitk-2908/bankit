@@ -5,11 +5,9 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
@@ -59,17 +57,19 @@ fun ImportHistoryDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.85f),
+            modifier =
+                Modifier
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.85f),
             shape = RoundedCornerShape(20.dp),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
                 verticalArrangement = Arrangement.spacedBy(16.dp),
             ) {
                 Row(
@@ -79,7 +79,11 @@ fun ImportHistoryDialog(
                 ) {
                     Column {
                         Text("Import Sessions History", style = MaterialTheme.typography.titleLarge, fontWeight = FontWeight.Bold)
-                        Text("Review past ingestion sessions or safely rollback transactions", style = MaterialTheme.typography.bodySmall, color = Color.Gray)
+                        Text(
+                            "Review past ingestion sessions or safely rollback transactions",
+                            style = MaterialTheme.typography.bodySmall,
+                            color = Color.Gray,
+                        )
                     }
                     TextButton(onClick = onDismiss) { Text("Close") }
                 }
@@ -175,22 +179,24 @@ private fun ImportSessionCard(
 
                 Surface(
                     shape = RoundedCornerShape(8.dp),
-                    color = when (session.status) {
-                        ImportSessionStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer
-                        ImportSessionStatus.ROLLED_BACK -> MaterialTheme.colorScheme.errorContainer
-                        else -> MaterialTheme.colorScheme.surface
-                    },
+                    color =
+                        when (session.status) {
+                            ImportSessionStatus.COMPLETED -> MaterialTheme.colorScheme.primaryContainer
+                            ImportSessionStatus.ROLLED_BACK -> MaterialTheme.colorScheme.errorContainer
+                            else -> MaterialTheme.colorScheme.surface
+                        },
                 ) {
                     Text(
                         text = session.status.name,
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
-                        color = when (session.status) {
-                            ImportSessionStatus.COMPLETED -> MaterialTheme.colorScheme.onPrimaryContainer
-                            ImportSessionStatus.ROLLED_BACK -> MaterialTheme.colorScheme.onErrorContainer
-                            else -> MaterialTheme.colorScheme.onSurface
-                        },
+                        color =
+                            when (session.status) {
+                                ImportSessionStatus.COMPLETED -> MaterialTheme.colorScheme.onPrimaryContainer
+                                ImportSessionStatus.ROLLED_BACK -> MaterialTheme.colorScheme.onErrorContainer
+                                else -> MaterialTheme.colorScheme.onSurface
+                            },
                     )
                 }
             }
@@ -214,9 +220,10 @@ private fun ImportSessionCard(
                 if (!isRolledBack && session.importedCount > 0) {
                     OutlinedButton(
                         onClick = onRollback,
-                        colors = androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
-                            contentColor = MaterialTheme.colorScheme.error,
-                        ),
+                        colors =
+                            androidx.compose.material3.ButtonDefaults.outlinedButtonColors(
+                                contentColor = MaterialTheme.colorScheme.error,
+                            ),
                     ) {
                         Text("Rollback")
                     }

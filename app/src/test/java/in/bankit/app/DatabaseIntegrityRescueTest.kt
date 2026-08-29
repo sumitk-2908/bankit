@@ -5,7 +5,6 @@ import `in`.bankit.core.model.Account
 import `in`.bankit.core.model.AccountCategory
 import `in`.bankit.core.model.AccountType
 import `in`.bankit.core.model.AutoLockTimeout
-import `in`.bankit.core.model.BackupFreshnessStatus
 import `in`.bankit.core.model.BackupPayload
 import `in`.bankit.core.model.Category
 import `in`.bankit.core.model.CategoryType
@@ -24,17 +23,36 @@ class DatabaseIntegrityRescueTest {
 
     @Test
     fun recoveryDrill_verifiesIntactPayloadCorrectly() {
-        val payload = BackupPayload(
-            exportedAtEpochMillis = 1000L,
-            schemaVersion = 5,
-            accounts = listOf(
-                Account("a1", "Savings", AccountType.SAVINGS, AccountCategory.ASSET, CurrencyCode.INR, Money(1000, CurrencyCode.INR), Money(1000, CurrencyCode.INR)),
-                Account("a2", "Checking", AccountType.CHECKING, AccountCategory.ASSET, CurrencyCode.INR, Money(2000, CurrencyCode.INR), Money(2000, CurrencyCode.INR)),
-            ),
-            categories = listOf(
-                Category("c1", "Food", CategoryType.EXPENSE, "🍔", "#FF5722"),
-            ),
-        )
+        val payload =
+            BackupPayload(
+                exportedAtEpochMillis = 1000L,
+                schemaVersion = 5,
+                accounts =
+                    listOf(
+                        Account(
+                            "a1",
+                            "Savings",
+                            AccountType.SAVINGS,
+                            AccountCategory.ASSET,
+                            CurrencyCode.INR,
+                            Money(1000, CurrencyCode.INR),
+                            Money(1000, CurrencyCode.INR),
+                        ),
+                        Account(
+                            "a2",
+                            "Checking",
+                            AccountType.CHECKING,
+                            AccountCategory.ASSET,
+                            CurrencyCode.INR,
+                            Money(2000, CurrencyCode.INR),
+                            Money(2000, CurrencyCode.INR),
+                        ),
+                    ),
+                categories =
+                    listOf(
+                        Category("c1", "Food", CategoryType.EXPENSE, "🍔", "#FF5722"),
+                    ),
+            )
 
         val passphrase = "SecurePassword123!"
         val envelope = backupCrypto.encrypt(payload, passphrase)
@@ -49,10 +67,11 @@ class DatabaseIntegrityRescueTest {
 
     @Test
     fun recoveryDrill_withWrongPassphrase_reportsFailure() {
-        val payload = BackupPayload(
-            exportedAtEpochMillis = 1000L,
-            schemaVersion = 5,
-        )
+        val payload =
+            BackupPayload(
+                exportedAtEpochMillis = 1000L,
+                schemaVersion = 5,
+            )
 
         val envelope = backupCrypto.encrypt(payload, "CorrectPassphrase")
         val drillResult = backupCrypto.verifyBackupEnvelope(envelope, "WrongPassphrase")
@@ -69,12 +88,22 @@ class DatabaseIntegrityRescueTest {
 
     @Test
     fun rescuePayload_instantiation_preservesAllSalvagableEntities() {
-        val rescue = RescuePayload(
-            rescuedAtEpochMillis = 5000L,
-            accounts = listOf(
-                Account("a1", "Salvaged Account", AccountType.CASH, AccountCategory.ASSET, CurrencyCode.INR, Money(500, CurrencyCode.INR), Money(500, CurrencyCode.INR)),
-            ),
-        )
+        val rescue =
+            RescuePayload(
+                rescuedAtEpochMillis = 5000L,
+                accounts =
+                    listOf(
+                        Account(
+                            "a1",
+                            "Salvaged Account",
+                            AccountType.CASH,
+                            AccountCategory.ASSET,
+                            CurrencyCode.INR,
+                            Money(500, CurrencyCode.INR),
+                            Money(500, CurrencyCode.INR),
+                        ),
+                    ),
+            )
 
         assertNotNull(rescue.warning)
         assertEquals(1, rescue.accounts.size)

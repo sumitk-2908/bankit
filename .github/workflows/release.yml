@@ -1,0 +1,250 @@
+name: Release
+
+on:
+  push:
+    tags:
+      - 'v[0-9]+.[0-9]+.[0-9]+*'
+  workflow_dispatch:
+    inputs:
+      prerelease:
+        description: 'Mark as pre-release (true/false)'
+        required: false
+        type: boolean
+        default: true
+
+permissions:
+  contents: write
+
+concurrency:
+  group: release-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  build-and-release:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+        with:
+          fetch-depth: 0
+
+      - name: Determine version and release type
+        id: version
+        shell: bash
+        run: |
+          TAG="${GITHUB_REF_NAME}"
+          if [[ -z "$TAG" || "$TAG" == "main" || "$TAG" == "master" ]]; then
+            TAG="v$(./gradlew :app:printVersion --quiet 2>/dev/null || echo '0.1.0-alpha01')"
+          fi
+          echo "tag=$TAG" >> "$GITHUB_OUTPUT"
+
+          if [[ "${{ github.event_name }}" == "workflow_dispatch" ]]; then
+            IS_PRERELEASE="${{ inputs.prerelease }}"
+          elif [[ "$TAG" == *"-alpha"* || "$TAG" == *"-beta"* || "$TAG" == *"-rc"* ]]; then
+            IS_PRERELEASE="true"
+          else
+            IS_PRERELEASE="false"
+          fi
+          echo "is_prerelease=$IS_PRERELEASE" >> "$GITHUB_OUTPUT"
+          echo "Building Release for $TAG (prerelease: $IS_PRERELEASE)"
+
+      - name: Verify JDK 17
+        run: java -version 2>&1 | grep 'version "17'
+
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@07976c6290703d34c16d382cb36445f98bb43b1f # v3.2.2
+
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@06832c7b30a0129d7fb559bcc6e43d26f6374244 # v4.3.1
+
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+
+      - name: Require reviewed dependency integrity files
+        shell: bash
+        run: |
+          metadata=gradle/verification-metadata.xml
+          test -s "$metadata" || {
+            echo "$metadata is missing; strict verification metadata required." >&2
+            exit 1
+          }
+          grep -q '<verify-metadata>true</verify-metadata>' "$metadata" || {
+            echo "$metadata must verify artifact metadata." >&2
+            exit 1
+          }
+          grep -q '<sha256 ' "$metadata" || {
+            echo "$metadata does not contain SHA-256 checksums." >&2
+            exit 1
+          }
+          if grep -Eq '<(md5|sha1) ' "$metadata"; then
+            echo "$metadata contains a weak checksum algorithm." >&2
+            exit 1
+          fi
+
+      - name: Run verification checks, unit tests, and static analysis
+        run: ./gradlew check --dependency-verification=strict --no-daemon --stacktrace
+
+      - name: Provision release signing keystore
+        shell: bash
+        env:
+          KEYSTORE_BASE64: ${{ secrets.RELEASE_KEYSTORE_BASE64 }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "ERROR: RELEASE_KEYSTORE_BASE64 secret is not configured in this repository." >&2
+            echo "Configure RELEASE_KEYSTORE_BASE64, RELEASE_KEYSTORE_PASSWORD, RELEASE_KEY_ALIAS, RELEASE_KEY_PASSWORD." >&2
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/bankit-release.keystore"
+          chmod 600 "$RUNNER_TEMP/bankit-release.keystore"
+          echo "Release keystore provisioned successfully to runner temp."
+
+      - name: Build signed release APK
+        env:
+          BANKIT_RELEASE_KEYSTORE_PATH: ${{ runner.temp }}/bankit-release.keystore
+          BANKIT_RELEASE_KEYSTORE_PASSWORD: ${{ secrets.RELEASE_KEYSTORE_PASSWORD }}
+          BANKIT_RELEASE_KEY_ALIAS: ${{ secrets.RELEASE_KEY_ALIAS }}
+          BANKIT_RELEASE_KEY_PASSWORD: ${{ secrets.RELEASE_KEY_PASSWORD }}
+        run: ./gradlew :app:assembleRelease --dependency-verification=strict --no-daemon --stacktrace
+
+      - name: Verify APK signature schemes and certificate
+        shell: bash
+        run: |
+          APKSIGNER=$(find "$ANDROID_HOME/build-tools" -name apksigner | sort -V | tail -n 1)
+          if [ -z "$APKSIGNER" ] || [ ! -x "$APKSIGNER" ]; then
+            echo "ERROR: apksigner tool not found in Android SDK build-tools." >&2
+            exit 1
+          fi
+          APK_FILE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          echo "Verifying signature for $APK_FILE using $APKSIGNER..."
+          "$APKSIGNER" verify --verbose --print-certs "$APK_FILE"
+
+      - name: Verify merged release manifest security invariants
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+
+          paths = glob.glob("app/build/intermediates/merged_manifests/release/**/AndroidManifest.xml", recursive=True)
+          if len(paths) != 1:
+            raise SystemExit(f"Expected one merged release manifest, found {len(paths)}: {paths}")
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(paths[0]).getroot()
+          application = root.find("application")
+          if application is None:
+            raise SystemExit("Merged release manifest has no application element")
+
+          expected = {
+            "allowBackup": "false",
+            "debuggable": "false",
+            "usesCleartextTraffic": "false",
+          }
+          for attribute, value in expected.items():
+            actual = application.get(android + attribute, "false" if attribute == "debuggable" else None)
+            if actual != value:
+              raise SystemExit(f"Expected android:{attribute}={value}, found {actual}")
+
+          permissions = set(node.get(android + "name") for node in root.findall("uses-permission"))
+          expected_permissions = {
+              "android.permission.USE_BIOMETRIC",
+              "android.permission.USE_FINGERPRINT",
+              "in.bankit.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+          }
+          if permissions != expected_permissions:
+              raise SystemExit(f"Unexpected release permissions: {permissions}")
+          if "android.permission.INTERNET" in permissions:
+              raise SystemExit("Security invariant violated: android.permission.INTERNET is present in release manifest")
+
+          components = []
+          for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
+              components.extend((tag, node) for node in application.findall(tag))
+          exported = {(tag, node.get(android + "name")) for tag, node in components if node.get(android + "exported") == "true"}
+          expected_exported = {
+              ("activity", "in.bankit.app.MainActivity"),
+              ("service", "in.bankit.app.notification.BankitNotificationListenerService"),
+              ("receiver", "androidx.profileinstaller.ProfileInstallReceiver"),
+          }
+          if exported != expected_exported:
+              raise SystemExit(f"Unexpected exported release components: {exported}")
+
+          for tag, node in components:
+              name = node.get(android + "name")
+              if name == "in.bankit.app.notification.BankitNotificationListenerService":
+                  perm = node.get(android + "permission")
+                  if perm != "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE":
+                      raise SystemExit(f"BankitNotificationListenerService must be protected with BIND_NOTIFICATION_LISTENER_SERVICE permission, found {perm}")
+              elif name == "androidx.profileinstaller.ProfileInstallReceiver":
+                  perm = node.get(android + "permission")
+                  if perm != "android.permission.DUMP":
+                      raise SystemExit(f"ProfileInstallReceiver must be protected with DUMP permission, found {perm}")
+
+          launchers = []
+          for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
+            for node in application.findall(tag):
+              for intent_filter in node.findall("intent-filter"):
+                actions = {item.get(android + "name") for item in intent_filter.findall("action")}
+                categories = {item.get(android + "name") for item in intent_filter.findall("category")}
+                if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
+                  launchers.append((tag, node.get(android + "name")))
+          if launchers != [("activity", "in.bankit.app.MainActivity")]:
+            raise SystemExit(f"Unexpected launcher components: {launchers}")
+
+          print(f"Verified merged release manifest: {paths[0]}")
+          PY
+
+      - name: Verify canary is absent from release APK
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/bankit-apk-contents"
+          unzip -q app/build/outputs/apk/release/*.apk -d "$RUNNER_TEMP/bankit-apk-contents"
+          if grep -R -a -l 'BANKIT_PHASE0_CANARY_7F3A9D21' "$RUNNER_TEMP/bankit-apk-contents"; then
+            echo "Phase 0 plaintext canary was packaged in the release APK." >&2
+            exit 1
+          fi
+
+      - name: Prepare release assets and cryptographic checksums
+        shell: bash
+        run: |
+          TAG="${{ steps.version.outputs.tag }}"
+          mkdir -p release-assets
+          
+          # Copy APK with versioned filename
+          APK_SOURCE=$(ls app/build/outputs/apk/release/*.apk | head -n 1)
+          cp "$APK_SOURCE" "release-assets/bankit-${TAG}.apk"
+
+          # Copy ProGuard/R8 mapping file if generated
+          if [ -f "app/build/outputs/mapping/release/mapping.txt" ]; then
+            cp "app/build/outputs/mapping/release/mapping.txt" "release-assets/mapping-${TAG}.txt"
+          fi
+
+          # Compute SHA-256 and SHA-512 checksums
+          cd release-assets
+          sha256sum * > release-sha256.txt
+          sha512sum * > release-sha512.txt
+          cat release-sha256.txt
+          cd ..
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@c95fe1489396fe8a9eb87238604da99376a6cb63 # v2.2.1
+        with:
+          name: "Bankit ${{ steps.version.outputs.tag }}"
+          tag_name: ${{ steps.version.outputs.tag }}
+          prerelease: ${{ steps.version.outputs.is_prerelease == 'true' }}
+          generate_release_notes: true
+          files: |
+            release-assets/bankit-${{ steps.version.outputs.tag }}.apk
+            release-assets/mapping-${{ steps.version.outputs.tag }}.txt
+            release-assets/release-sha256.txt
+            release-assets/release-sha512.txt
+
+      - name: Secure keystore cleanup
+        if: always()
+        shell: bash
+        run: |
+          if [ -f "$RUNNER_TEMP/bankit-release.keystore" ]; then
+            shred -u -z "$RUNNER_TEMP/bankit-release.keystore" || rm -f "$RUNNER_TEMP/bankit-release.keystore"
+            echo "Keystore securely wiped from runner."
+          fi

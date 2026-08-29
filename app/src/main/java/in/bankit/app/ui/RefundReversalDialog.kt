@@ -3,9 +3,7 @@ package `in`.bankit.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -129,7 +127,8 @@ fun RefundReversalDialog(
                 } else {
                     // Reversal Tab
                     Text(
-                        "Reversing this transaction creates an opposing compensating transaction linked to the original, preserving the audit history while restoring balances.",
+                        "Reversing this transaction creates an opposing compensating transaction linked to the original, " +
+                            "preserving the audit history while restoring balances.",
                         style = MaterialTheme.typography.bodyMedium,
                     )
 

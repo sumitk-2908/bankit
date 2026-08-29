@@ -1,7 +1,6 @@
 package `in`.bankit.core.money.ingestion
 
 import `in`.bankit.core.model.Account
-import `in`.bankit.core.model.AccountCategory
 import `in`.bankit.core.model.CsvColumnMapping
 import `in`.bankit.core.model.CurrencyCode
 import `in`.bankit.core.model.Money
@@ -18,53 +17,75 @@ interface BankCsvAdapter {
     val parserVersion: Int
 
     fun canParse(headerRow: List<String>): Boolean
-    fun parse(rows: List<List<String>>, targetAccount: Account): List<ParsedRecord>
+
+    fun parse(
+        rows: List<List<String>>,
+        targetAccount: Account,
+    ): List<ParsedRecord>
 }
 
 object CsvDateHelper {
-    private val DATE_FORMATS = listOf(
-        "dd/MM/yyyy",
-        "dd-MM-yyyy",
-        "dd/MM/yy",
-        "dd-MM-yy",
-        "yyyy-MM-dd",
-        "dd MMM yyyy",
-        "dd-MMM-yyyy",
-        "dd MMM, yyyy",
-        "MM/dd/yyyy",
-    )
+    private val DATE_FORMATS =
+        listOf(
+            "dd/MM/yyyy",
+            "dd-MM-yyyy",
+            "dd/MM/yy",
+            "dd-MM-yy",
+            "yyyy-MM-dd",
+            "dd MMM yyyy",
+            "dd-MMM-yyyy",
+            "dd MMM, yyyy",
+            "MM/dd/yyyy",
+        )
 
-    fun parseDate(dateStr: String, customFormat: String? = null): Long {
+    fun parseDate(
+        dateStr: String,
+        customFormat: String? = null,
+    ): Long {
         val clean = dateStr.trim()
         if (clean.isEmpty()) return System.currentTimeMillis()
 
         if (!customFormat.isNullOrBlank()) {
             try {
-                val sdf = SimpleDateFormat(customFormat, Locale.ENGLISH).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                    isLenient = false
-                }
+                val sdf =
+                    SimpleDateFormat(customFormat, Locale.ENGLISH).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }
                 val date = sdf.parse(clean)
                 if (date != null) return date.time
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
 
         for (format in DATE_FORMATS) {
             try {
-                val sdf = SimpleDateFormat(format, Locale.ENGLISH).apply {
-                    timeZone = TimeZone.getTimeZone("UTC")
-                    isLenient = false
-                }
+                val sdf =
+                    SimpleDateFormat(format, Locale.ENGLISH).apply {
+                        timeZone = TimeZone.getTimeZone("UTC")
+                        isLenient = false
+                    }
                 val date = sdf.parse(clean)
                 if (date != null) return date.time
-            } catch (_: Exception) {}
+            } catch (_: Exception) {
+            }
         }
 
         return System.currentTimeMillis()
     }
 
-    fun parseAmount(amountStr: String, defaultCurrency: CurrencyCode = CurrencyCode.INR): Money {
-        val clean = amountStr.trim().replace(",", "").replace("₹", "").replace("Rs.", "").replace("Rs", "").trim()
+    fun parseAmount(
+        amountStr: String,
+        defaultCurrency: CurrencyCode = CurrencyCode.INR,
+    ): Money {
+        val clean =
+            amountStr
+                .trim()
+                .replace(",", "")
+                .replace("₹", "")
+                .replace("Rs.", "")
+                .replace("Rs", "")
+                .trim()
         if (clean.isEmpty()) return Money.zero(defaultCurrency)
         return try {
             MoneyParser.parseMajorUnits(clean, defaultCurrency)
@@ -90,7 +111,10 @@ class HdfcBankCsvAdapter : BankCsvAdapter {
         return hasDate && hasNarration && (hasWithdrawal || hasDeposit)
     }
 
-    override fun parse(rows: List<List<String>>, targetAccount: Account): List<ParsedRecord> {
+    override fun parse(
+        rows: List<List<String>>,
+        targetAccount: Account,
+    ): List<ParsedRecord> {
         if (rows.isEmpty()) return emptyList()
 
         // Find header index
@@ -132,11 +156,12 @@ class HdfcBankCsvAdapter : BankCsvAdapter {
             val debitMoney = CsvDateHelper.parseAmount(debitStr, targetAccount.currency)
             val creditMoney = CsvDateHelper.parseAmount(creditStr, targetAccount.currency)
 
-            val (amount, type) = when {
-                debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
-                creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
-                else -> continue
-            }
+            val (amount, type) =
+                when {
+                    debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
+                    creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
+                    else -> continue
+                }
 
             val balanceMoney = if (balStr.isNotBlank()) CsvDateHelper.parseAmount(balStr, targetAccount.currency) else null
             val ts = CsvDateHelper.parseDate(dateStr)
@@ -151,7 +176,7 @@ class HdfcBankCsvAdapter : BankCsvAdapter {
                     referenceNumber = ref,
                     balanceRaw = balanceMoney,
                     rawContent = row.joinToString(","),
-                )
+                ),
             )
         }
 
@@ -168,11 +193,15 @@ class SbiBankCsvAdapter : BankCsvAdapter {
         val normalized = headerRow.map { it.lowercase().trim() }
         val hasTxnDate = normalized.any { it.contains("txn date") || it.contains("transaction date") }
         val hasDesc = normalized.any { it.contains("description") || it.contains("narration") }
-        val hasDebitCredit = normalized.any { it == "debit" || it.contains("debit") } && normalized.any { it == "credit" || it.contains("credit") }
+        val hasDebitCredit =
+            normalized.any { it == "debit" || it.contains("debit") } && normalized.any { it == "credit" || it.contains("credit") }
         return (hasTxnDate || normalized.any { it.contains("date") }) && hasDesc && hasDebitCredit
     }
 
-    override fun parse(rows: List<List<String>>, targetAccount: Account): List<ParsedRecord> {
+    override fun parse(
+        rows: List<List<String>>,
+        targetAccount: Account,
+    ): List<ParsedRecord> {
         if (rows.isEmpty()) return emptyList()
 
         var headerIndex = -1
@@ -211,11 +240,12 @@ class SbiBankCsvAdapter : BankCsvAdapter {
             val debitMoney = CsvDateHelper.parseAmount(debitStr, targetAccount.currency)
             val creditMoney = CsvDateHelper.parseAmount(creditStr, targetAccount.currency)
 
-            val (amount, type) = when {
-                debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
-                creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
-                else -> continue
-            }
+            val (amount, type) =
+                when {
+                    debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
+                    creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
+                    else -> continue
+                }
 
             val balanceMoney = if (balStr.isNotBlank()) CsvDateHelper.parseAmount(balStr, targetAccount.currency) else null
             val ts = CsvDateHelper.parseDate(dateStr)
@@ -230,7 +260,7 @@ class SbiBankCsvAdapter : BankCsvAdapter {
                     referenceNumber = ref,
                     balanceRaw = balanceMoney,
                     rawContent = row.joinToString(","),
-                )
+                ),
             )
         }
 
@@ -250,7 +280,10 @@ class IciciBankCsvAdapter : BankCsvAdapter {
         return hasRemarks && hasWithdrawal
     }
 
-    override fun parse(rows: List<List<String>>, targetAccount: Account): List<ParsedRecord> {
+    override fun parse(
+        rows: List<List<String>>,
+        targetAccount: Account,
+    ): List<ParsedRecord> {
         if (rows.isEmpty()) return emptyList()
 
         var headerIndex = -1
@@ -289,11 +322,12 @@ class IciciBankCsvAdapter : BankCsvAdapter {
             val debitMoney = CsvDateHelper.parseAmount(debitStr, targetAccount.currency)
             val creditMoney = CsvDateHelper.parseAmount(creditStr, targetAccount.currency)
 
-            val (amount, type) = when {
-                debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
-                creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
-                else -> continue
-            }
+            val (amount, type) =
+                when {
+                    debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
+                    creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
+                    else -> continue
+                }
 
             val balanceMoney = if (balStr.isNotBlank()) CsvDateHelper.parseAmount(balStr, targetAccount.currency) else null
             val ts = CsvDateHelper.parseDate(dateStr)
@@ -308,7 +342,7 @@ class IciciBankCsvAdapter : BankCsvAdapter {
                     referenceNumber = ref,
                     balanceRaw = balanceMoney,
                     rawContent = row.joinToString(","),
-                )
+                ),
             )
         }
 
@@ -329,7 +363,10 @@ class AxisBankCsvAdapter : BankCsvAdapter {
         return (hasTranDate || normalized.any { it.contains("date") }) && hasParticular && hasDrCr
     }
 
-    override fun parse(rows: List<List<String>>, targetAccount: Account): List<ParsedRecord> {
+    override fun parse(
+        rows: List<List<String>>,
+        targetAccount: Account,
+    ): List<ParsedRecord> {
         if (rows.isEmpty()) return emptyList()
 
         var headerIndex = -1
@@ -368,11 +405,12 @@ class AxisBankCsvAdapter : BankCsvAdapter {
             val debitMoney = CsvDateHelper.parseAmount(debitStr, targetAccount.currency)
             val creditMoney = CsvDateHelper.parseAmount(creditStr, targetAccount.currency)
 
-            val (amount, type) = when {
-                debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
-                creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
-                else -> continue
-            }
+            val (amount, type) =
+                when {
+                    debitMoney.minorUnits > 0 -> Pair(debitMoney, TransactionType.EXPENSE)
+                    creditMoney.minorUnits > 0 -> Pair(creditMoney, TransactionType.INCOME)
+                    else -> continue
+                }
 
             val balanceMoney = if (balStr.isNotBlank()) CsvDateHelper.parseAmount(balStr, targetAccount.currency) else null
             val ts = CsvDateHelper.parseDate(dateStr)
@@ -387,7 +425,7 @@ class AxisBankCsvAdapter : BankCsvAdapter {
                     referenceNumber = ref,
                     balanceRaw = balanceMoney,
                     rawContent = row.joinToString(","),
-                )
+                ),
             )
         }
 
@@ -404,7 +442,10 @@ class GenericCsvAdapter(
 
     override fun canParse(headerRow: List<String>): Boolean = true
 
-    override fun parse(rows: List<List<String>>, targetAccount: Account): List<ParsedRecord> {
+    override fun parse(
+        rows: List<List<String>>,
+        targetAccount: Account,
+    ): List<ParsedRecord> {
         if (rows.isEmpty()) return emptyList()
 
         val headerRowIdx = mapping.skipHeaderRows
@@ -488,7 +529,7 @@ class GenericCsvAdapter(
                     referenceNumber = ref,
                     balanceRaw = balanceMoney,
                     rawContent = row.joinToString(","),
-                )
+                ),
             )
         }
 
@@ -497,13 +538,14 @@ class GenericCsvAdapter(
 }
 
 object CsvAdapterRegistry {
-    val adapters: List<BankCsvAdapter> = listOf(
-        HdfcBankCsvAdapter(),
-        SbiBankCsvAdapter(),
-        IciciBankCsvAdapter(),
-        AxisBankCsvAdapter(),
-        GenericCsvAdapter(),
-    )
+    val adapters: List<BankCsvAdapter> =
+        listOf(
+            HdfcBankCsvAdapter(),
+            SbiBankCsvAdapter(),
+            IciciBankCsvAdapter(),
+            AxisBankCsvAdapter(),
+            GenericCsvAdapter(),
+        )
 
     fun detectAdapter(rows: List<List<String>>): BankCsvAdapter {
         if (rows.isEmpty()) return GenericCsvAdapter()
@@ -520,13 +562,15 @@ object CsvAdapterRegistry {
         return GenericCsvAdapter()
     }
 
-    fun getAdapterById(adapterId: String, customMapping: CsvColumnMapping? = null): BankCsvAdapter {
-        return when (adapterId) {
+    fun getAdapterById(
+        adapterId: String,
+        customMapping: CsvColumnMapping? = null,
+    ): BankCsvAdapter =
+        when (adapterId) {
             "hdfc_bank_csv" -> HdfcBankCsvAdapter()
             "sbi_bank_csv" -> SbiBankCsvAdapter()
             "icici_bank_csv" -> IciciBankCsvAdapter()
             "axis_bank_csv" -> AxisBankCsvAdapter()
             else -> GenericCsvAdapter(customMapping ?: CsvColumnMapping())
         }
-    }
 }

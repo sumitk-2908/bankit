@@ -16,38 +16,42 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class RuleEngineTest {
-
     @Test
     fun appliesMatchingCategoryRule() {
-        val parsed = ParsedRecord(
-            timestampEpochMillis = 1756200000000L,
-            description = "UPI-SWIGGY-12345 BANGALORE",
-            amount = Money(45000L, CurrencyCode.INR),
-            type = TransactionType.EXPENSE,
-            referenceNumber = null,
-            rawContent = "UPI-SWIGGY-12345 BANGALORE",
-        )
+        val parsed =
+            ParsedRecord(
+                timestampEpochMillis = 1756200000000L,
+                description = "UPI-SWIGGY-12345 BANGALORE",
+                amount = Money(45000L, CurrencyCode.INR),
+                type = TransactionType.EXPENSE,
+                referenceNumber = null,
+                rawContent = "UPI-SWIGGY-12345 BANGALORE",
+            )
 
-        val candidate = ImportCandidate(
-            parsedRecord = parsed,
-            fingerprint = "fp_123",
-            duplicateMatch = DuplicateMatchResult(DuplicateMatchStatus.UNIQUE, reason = "Unique"),
-            isSelected = true,
-        )
+        val candidate =
+            ImportCandidate(
+                parsedRecord = parsed,
+                fingerprint = "fp_123",
+                duplicateMatch = DuplicateMatchResult(DuplicateMatchStatus.UNIQUE, reason = "Unique"),
+                isSelected = true,
+            )
 
-        val rule = Rule(
-            id = "rule_swiggy",
-            name = "Swiggy Rule",
-            priority = 10,
-            isEnabled = true,
-            conditions = listOf(
-                RuleCondition(type = RuleConditionType.DESCRIPTION_CONTAINS, value = "SWIGGY"),
-            ),
-            actions = listOf(
-                RuleAction(type = RuleActionType.SET_CATEGORY, targetIdOrValue = "cat_food_dining"),
-                RuleAction(type = RuleActionType.SET_MERCHANT, targetIdOrValue = "Swiggy"),
-            ),
-        )
+        val rule =
+            Rule(
+                id = "rule_swiggy",
+                name = "Swiggy Rule",
+                priority = 10,
+                isEnabled = true,
+                conditions =
+                    listOf(
+                        RuleCondition(type = RuleConditionType.DESCRIPTION_CONTAINS, value = "SWIGGY"),
+                    ),
+                actions =
+                    listOf(
+                        RuleAction(type = RuleActionType.SET_CATEGORY, targetIdOrValue = "cat_food_dining"),
+                        RuleAction(type = RuleActionType.SET_MERCHANT, targetIdOrValue = "Swiggy"),
+                    ),
+            )
 
         val enriched = RuleEngine.applyRules(candidate, listOf(rule), "acc_1")
 
@@ -57,34 +61,39 @@ class RuleEngineTest {
 
     @Test
     fun ignoresDisabledRules() {
-        val parsed = ParsedRecord(
-            timestampEpochMillis = 1756200000000L,
-            description = "UBER RIDE 987",
-            amount = Money(25000L, CurrencyCode.INR),
-            type = TransactionType.EXPENSE,
-            referenceNumber = null,
-            rawContent = "UBER RIDE 987",
-        )
+        val parsed =
+            ParsedRecord(
+                timestampEpochMillis = 1756200000000L,
+                description = "UBER RIDE 987",
+                amount = Money(25000L, CurrencyCode.INR),
+                type = TransactionType.EXPENSE,
+                referenceNumber = null,
+                rawContent = "UBER RIDE 987",
+            )
 
-        val candidate = ImportCandidate(
-            parsedRecord = parsed,
-            fingerprint = "fp_456",
-            duplicateMatch = DuplicateMatchResult(DuplicateMatchStatus.UNIQUE, reason = "Unique"),
-            isSelected = true,
-        )
+        val candidate =
+            ImportCandidate(
+                parsedRecord = parsed,
+                fingerprint = "fp_456",
+                duplicateMatch = DuplicateMatchResult(DuplicateMatchStatus.UNIQUE, reason = "Unique"),
+                isSelected = true,
+            )
 
-        val disabledRule = Rule(
-            id = "rule_uber",
-            name = "Uber Rule",
-            priority = 10,
-            isEnabled = false,
-            conditions = listOf(
-                RuleCondition(type = RuleConditionType.DESCRIPTION_CONTAINS, value = "UBER"),
-            ),
-            actions = listOf(
-                RuleAction(type = RuleActionType.SET_CATEGORY, targetIdOrValue = "cat_transport"),
-            ),
-        )
+        val disabledRule =
+            Rule(
+                id = "rule_uber",
+                name = "Uber Rule",
+                priority = 10,
+                isEnabled = false,
+                conditions =
+                    listOf(
+                        RuleCondition(type = RuleConditionType.DESCRIPTION_CONTAINS, value = "UBER"),
+                    ),
+                actions =
+                    listOf(
+                        RuleAction(type = RuleActionType.SET_CATEGORY, targetIdOrValue = "cat_transport"),
+                    ),
+            )
 
         val enriched = RuleEngine.applyRules(candidate, listOf(disabledRule), "acc_1")
 

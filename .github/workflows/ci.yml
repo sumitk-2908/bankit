@@ -157,16 +157,39 @@ jobs:
               if actual != value:
                   raise SystemExit(f"Expected android:{attribute}={value}, found {actual}")
 
-          permissions = [node.get(android + "name") for node in root.findall("uses-permission")]
-          if permissions:
+          permissions = set(node.get(android + "name") for node in root.findall("uses-permission"))
+          expected_permissions = {
+              "android.permission.USE_BIOMETRIC",
+              "android.permission.USE_FINGERPRINT",
+              "in.bankit.app.DYNAMIC_RECEIVER_NOT_EXPORTED_PERMISSION",
+          }
+          if permissions != expected_permissions:
               raise SystemExit(f"Unexpected release permissions: {permissions}")
+          if "android.permission.INTERNET" in permissions:
+              raise SystemExit("Security invariant violated: android.permission.INTERNET is present in release manifest")
 
           components = []
           for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
               components.extend((tag, node) for node in application.findall(tag))
-          exported = [(tag, node.get(android + "name")) for tag, node in components if node.get(android + "exported") == "true"]
-          if exported != [("activity", "in.bankit.app.MainActivity")]:
+          exported = {(tag, node.get(android + "name")) for tag, node in components if node.get(android + "exported") == "true"}
+          expected_exported = {
+              ("activity", "in.bankit.app.MainActivity"),
+              ("service", "in.bankit.app.notification.BankitNotificationListenerService"),
+              ("receiver", "androidx.profileinstaller.ProfileInstallReceiver"),
+          }
+          if exported != expected_exported:
               raise SystemExit(f"Unexpected exported release components: {exported}")
+
+          for tag, node in components:
+              name = node.get(android + "name")
+              if name == "in.bankit.app.notification.BankitNotificationListenerService":
+                  perm = node.get(android + "permission")
+                  if perm != "android.permission.BIND_NOTIFICATION_LISTENER_SERVICE":
+                      raise SystemExit(f"BankitNotificationListenerService must be protected with BIND_NOTIFICATION_LISTENER_SERVICE permission, found {perm}")
+              elif name == "androidx.profileinstaller.ProfileInstallReceiver":
+                  perm = node.get(android + "permission")
+                  if perm != "android.permission.DUMP":
+                      raise SystemExit(f"ProfileInstallReceiver must be protected with DUMP permission, found {perm}")
 
           launchers = []
           for tag, node in components:

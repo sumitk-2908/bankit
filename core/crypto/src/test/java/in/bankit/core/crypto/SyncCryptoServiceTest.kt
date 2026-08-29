@@ -52,12 +52,13 @@ class SyncCryptoServiceTest {
         assertEquals(24, result.nonceHex.length) // 12 bytes = 24 hex chars
         assertEquals(32, result.authTagHex.length) // 16 bytes = 32 hex chars
 
-        val decrypted = syncCryptoService.decryptSyncPayload(
-            ciphertextBase64 = result.ciphertextBase64,
-            nonceHex = result.nonceHex,
-            authTagHex = result.authTagHex,
-            syncKey = syncKey,
-        )
+        val decrypted =
+            syncCryptoService.decryptSyncPayload(
+                ciphertextBase64 = result.ciphertextBase64,
+                nonceHex = result.nonceHex,
+                authTagHex = result.authTagHex,
+                syncKey = syncKey,
+            )
 
         assertEquals(plaintextJson, decrypted)
     }

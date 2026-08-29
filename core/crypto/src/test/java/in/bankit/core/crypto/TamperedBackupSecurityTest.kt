@@ -21,41 +21,45 @@ import java.util.Base64
 class TamperedBackupSecurityTest {
     private val service = BackupCryptoService()
 
-    private val samplePayload = BackupPayload(
-        exportedAtEpochMillis = 1000L,
-        schemaVersion = 5,
-        accounts = listOf(
-            Account(
-                id = "acc_1",
-                name = "Axis Savings",
-                type = AccountType.SAVINGS,
-                category = AccountCategory.ASSET,
-                currency = CurrencyCode.INR,
-                openingBalance = Money(5000_00L, CurrencyCode.INR),
-                currentBalance = Money(5000_00L, CurrencyCode.INR),
-            ),
-        ),
-        categories = listOf(
-            Category(
-                id = "cat_1",
-                name = "Utilities",
-                type = CategoryType.EXPENSE,
-                icon = "⚡",
-                colorHex = "#FF9800",
-            ),
-        ),
-        transactions = listOf(
-            Transaction(
-                id = "tx_1",
-                timestampEpochMillis = 1000L,
-                description = "Electricity Bill",
-                amount = Money(1200_00L, CurrencyCode.INR),
-                type = TransactionType.EXPENSE,
-                status = TransactionStatus.COMPLETED,
-                categoryId = "cat_1",
-            ),
-        ),
-    )
+    private val samplePayload =
+        BackupPayload(
+            exportedAtEpochMillis = 1000L,
+            schemaVersion = 5,
+            accounts =
+                listOf(
+                    Account(
+                        id = "acc_1",
+                        name = "Axis Savings",
+                        type = AccountType.SAVINGS,
+                        category = AccountCategory.ASSET,
+                        currency = CurrencyCode.INR,
+                        openingBalance = Money(5000_00L, CurrencyCode.INR),
+                        currentBalance = Money(5000_00L, CurrencyCode.INR),
+                    ),
+                ),
+            categories =
+                listOf(
+                    Category(
+                        id = "cat_1",
+                        name = "Utilities",
+                        type = CategoryType.EXPENSE,
+                        icon = "⚡",
+                        colorHex = "#FF9800",
+                    ),
+                ),
+            transactions =
+                listOf(
+                    Transaction(
+                        id = "tx_1",
+                        timestampEpochMillis = 1000L,
+                        description = "Electricity Bill",
+                        amount = Money(1200_00L, CurrencyCode.INR),
+                        type = TransactionType.EXPENSE,
+                        status = TransactionStatus.COMPLETED,
+                        categoryId = "cat_1",
+                    ),
+                ),
+        )
 
     private val passphrase = "UltraSecurePassword2026!"
 
@@ -79,11 +83,12 @@ class TamperedBackupSecurityTest {
         val b64 = Base64.getDecoder()
         val encoder = Base64.getEncoder()
 
-        val tamperedEnvelope = envelope.replace(Regex("""("authTagBase64":\s*")([^"]+)""")) { match ->
-            val tagBytes = b64.decode(match.groupValues[2])
-            tagBytes[0] = (tagBytes[0].toInt() xor 0xFF).toByte() // flip bits
-            "${match.groupValues[1]}${encoder.encodeToString(tagBytes)}"
-        }
+        val tamperedEnvelope =
+            envelope.replace(Regex("""("authTagBase64":\s*")([^"]+)""")) { match ->
+                val tagBytes = b64.decode(match.groupValues[2])
+                tagBytes[0] = (tagBytes[0].toInt() xor 0xFF).toByte() // flip bits
+                "${match.groupValues[1]}${encoder.encodeToString(tagBytes)}"
+            }
 
         assertThrows(IllegalArgumentException::class.java) {
             service.decrypt(tamperedEnvelope, passphrase)
@@ -99,11 +104,12 @@ class TamperedBackupSecurityTest {
         val b64 = Base64.getDecoder()
         val encoder = Base64.getEncoder()
 
-        val tamperedEnvelope = envelope.replace(Regex("""("ciphertextBase64":\s*")([^"]+)""")) { match ->
-            val cipherBytes = b64.decode(match.groupValues[2])
-            val truncated = cipherBytes.copyOfRange(0, cipherBytes.size / 2)
-            "${match.groupValues[1]}${encoder.encodeToString(truncated)}"
-        }
+        val tamperedEnvelope =
+            envelope.replace(Regex("""("ciphertextBase64":\s*")([^"]+)""")) { match ->
+                val cipherBytes = b64.decode(match.groupValues[2])
+                val truncated = cipherBytes.copyOfRange(0, cipherBytes.size / 2)
+                "${match.groupValues[1]}${encoder.encodeToString(truncated)}"
+            }
 
         assertThrows(IllegalArgumentException::class.java) {
             service.decrypt(tamperedEnvelope, passphrase)
@@ -113,9 +119,10 @@ class TamperedBackupSecurityTest {
     @Test
     fun decrypt_withTamperedSaltOrIv_failsAuthentication() {
         val envelope = service.encrypt(samplePayload, passphrase)
-        val tamperedSalt = envelope.replace(Regex("""("saltBase64":\s*")([^"]+)""")) { match ->
-            "${match.groupValues[1]}AAAAAAAAAAAA"
-        }
+        val tamperedSalt =
+            envelope.replace(Regex("""("saltBase64":\s*")([^"]+)""")) { match ->
+                "${match.groupValues[1]}AAAAAAAAAAAA"
+            }
 
         assertThrows(IllegalArgumentException::class.java) {
             service.decrypt(tamperedSalt, passphrase)

@@ -5,7 +5,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class LocalStatisticsTest {
-
     @Test
     fun computesMedianAccurately() {
         val odd = listOf(10.0, 50.0, 20.0)

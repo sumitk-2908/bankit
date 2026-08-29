@@ -1,12 +1,9 @@
 package `in`.bankit.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
@@ -34,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.input.KeyboardType
 import androidx.compose.ui.unit.dp
@@ -79,12 +75,13 @@ fun AddTransactionDialog(
     var targetAccountId by remember { mutableStateOf(accounts.getOrNull(1)?.id) }
     var notes by remember { mutableStateOf("") }
     var isSplitEnabled by remember { mutableStateOf(false) }
-    val splitItems = remember {
-        mutableStateListOf(
-            SplitFormItem(categoryId = categories.firstOrNull()?.id, amountText = ""),
-            SplitFormItem(categoryId = categories.getOrNull(1)?.id, amountText = ""),
-        )
-    }
+    val splitItems =
+        remember {
+            mutableStateListOf(
+                SplitFormItem(categoryId = categories.firstOrNull()?.id, amountText = ""),
+                SplitFormItem(categoryId = categories.getOrNull(1)?.id, amountText = ""),
+            )
+        }
     var errorMessage by remember { mutableStateOf<String?>(null) }
 
     val totalAmountMinor = MoneyParser.parseMinorUnits(amountText) ?: 0L
@@ -183,9 +180,23 @@ fun AddTransactionDialog(
                             ) {
                                 Text("Split Items", style = MaterialTheme.typography.labelMedium, fontWeight = FontWeight.Bold)
                                 Text(
-                                    text = if (remainingSplitMinor == 0L && totalAmountMinor > 0) "✓ Balanced" else "Remaining: ₹%.2f".format(remainingSplitMinor / 100.0),
+                                    text =
+                                        if (remainingSplitMinor == 0L &&
+                                            totalAmountMinor > 0
+                                        ) {
+                                            "✓ Balanced"
+                                        } else {
+                                            "Remaining: ₹%.2f".format(remainingSplitMinor / 100.0)
+                                        },
                                     style = MaterialTheme.typography.labelSmall,
-                                    color = if (remainingSplitMinor == 0L && totalAmountMinor > 0) MaterialTheme.colorScheme.positive else MaterialTheme.colorScheme.negative,
+                                    color =
+                                        if (remainingSplitMinor == 0L &&
+                                            totalAmountMinor > 0
+                                        ) {
+                                            MaterialTheme.colorScheme.positive
+                                        } else {
+                                            MaterialTheme.colorScheme.negative
+                                        },
                                     fontWeight = FontWeight.Bold,
                                 )
                             }

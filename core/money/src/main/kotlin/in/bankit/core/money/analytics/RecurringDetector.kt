@@ -17,14 +17,46 @@ import kotlin.math.min
 import kotlin.math.roundToLong
 
 object RecurringDetector {
-
-    private val SUBSCRIPTION_KEYWORDS = listOf(
-        "netflix", "spotify", "prime", "amazon prime", "youtube", "hotstar", "disney",
-        "apple", "icloud", "google", "gym", "cult", "fitness", "broadband", "wifi", "airtel",
-        "jio", "vi", "vodafone", "tata play", "electricity", "bescom", "gas", "newspaper",
-        "magazine", "chatgpt", "openai", "github", "figma", "notion", "adobe", "playstation",
-        "xbox", "game pass", "swiggy one", "zomato gold", "times prime"
-    )
+    private val SUBSCRIPTION_KEYWORDS =
+        listOf(
+            "netflix",
+            "spotify",
+            "prime",
+            "amazon prime",
+            "youtube",
+            "hotstar",
+            "disney",
+            "apple",
+            "icloud",
+            "google",
+            "gym",
+            "cult",
+            "fitness",
+            "broadband",
+            "wifi",
+            "airtel",
+            "jio",
+            "vi",
+            "vodafone",
+            "tata play",
+            "electricity",
+            "bescom",
+            "gas",
+            "newspaper",
+            "magazine",
+            "chatgpt",
+            "openai",
+            "github",
+            "figma",
+            "notion",
+            "adobe",
+            "playstation",
+            "xbox",
+            "game pass",
+            "swiggy one",
+            "zomato gold",
+            "times prime",
+        )
 
     fun detectRecurringCandidates(
         transactions: List<Transaction>,
@@ -52,11 +84,12 @@ object RecurringDetector {
             if (amountVariance > 0.30) continue
 
             val intervalStdDev = LocalStatistics.standardDeviation(intervals.map { it.toDouble() })
-            val confidence = calculateConfidence(
-                sampleCount = sorted.size,
-                intervalStdDev = intervalStdDev,
-                amountVariance = amountVariance,
-            )
+            val confidence =
+                calculateConfidence(
+                    sampleCount = sorted.size,
+                    intervalStdDev = intervalStdDev,
+                    amountVariance = amountVariance,
+                )
 
             if (confidence < 0.50) continue
 
@@ -69,23 +102,24 @@ object RecurringDetector {
                 continue // Already managed or dismissed
             }
 
-            val series = RecurringSeries(
-                id = existing?.id ?: ("rec_" + UUID.randomUUID().toString().take(8)),
-                name = cleanDisplayName(groupKey),
-                cadence = cadence,
-                expectedAmount = Money(medianAmountMinor, lastTx.amount.currency),
-                toleranceDays = if (intervalStdDev > 2) 4 else 2,
-                toleranceMinor = (medianAmountMinor * amountVariance).roundToLong(),
-                nextExpectedDateEpochMillis = nextDate,
-                lastOccurredEpochMillis = lastTx.timestampEpochMillis,
-                categoryId = lastTx.categoryId,
-                merchantId = lastTx.merchantId,
-                accountId = lastTx.legs.firstOrNull()?.accountId,
-                status = RecurringStatus.CANDIDATE,
-                confidenceScore = confidence,
-                intervalDays = cadenceDays,
-                occurrenceCount = sorted.size,
-            )
+            val series =
+                RecurringSeries(
+                    id = existing?.id ?: ("rec_" + UUID.randomUUID().toString().take(8)),
+                    name = cleanDisplayName(groupKey),
+                    cadence = cadence,
+                    expectedAmount = Money(medianAmountMinor, lastTx.amount.currency),
+                    toleranceDays = if (intervalStdDev > 2) 4 else 2,
+                    toleranceMinor = (medianAmountMinor * amountVariance).roundToLong(),
+                    nextExpectedDateEpochMillis = nextDate,
+                    lastOccurredEpochMillis = lastTx.timestampEpochMillis,
+                    categoryId = lastTx.categoryId,
+                    merchantId = lastTx.merchantId,
+                    accountId = lastTx.legs.firstOrNull()?.accountId,
+                    status = RecurringStatus.CANDIDATE,
+                    confidenceScore = confidence,
+                    intervalDays = cadenceDays,
+                    occurrenceCount = sorted.size,
+                )
             candidates.add(series)
         }
 
@@ -101,16 +135,18 @@ object RecurringDetector {
 
         for (candidate in recurringCandidates) {
             val isKnownSubKeyword = SUBSCRIPTION_KEYWORDS.any { candidate.name.contains(it, ignoreCase = true) }
-            val isMonthlyOrAnnual = candidate.cadence == Cadence.MONTHLY || candidate.cadence == Cadence.YEARLY || candidate.cadence == Cadence.QUARTERLY
+            val isMonthlyOrAnnual =
+                candidate.cadence == Cadence.MONTHLY || candidate.cadence == Cadence.YEARLY || candidate.cadence == Cadence.QUARTERLY
 
             if (isKnownSubKeyword || isMonthlyOrAnnual) {
-                val cycle = when (candidate.cadence) {
-                    Cadence.WEEKLY, Cadence.BIWEEKLY -> SubscriptionBillingCycle.WEEKLY
-                    Cadence.MONTHLY -> SubscriptionBillingCycle.MONTHLY
-                    Cadence.QUARTERLY -> SubscriptionBillingCycle.QUARTERLY
-                    Cadence.YEARLY -> SubscriptionBillingCycle.YEARLY
-                    else -> SubscriptionBillingCycle.MONTHLY
-                }
+                val cycle =
+                    when (candidate.cadence) {
+                        Cadence.WEEKLY, Cadence.BIWEEKLY -> SubscriptionBillingCycle.WEEKLY
+                        Cadence.MONTHLY -> SubscriptionBillingCycle.MONTHLY
+                        Cadence.QUARTERLY -> SubscriptionBillingCycle.QUARTERLY
+                        Cadence.YEARLY -> SubscriptionBillingCycle.YEARLY
+                        else -> SubscriptionBillingCycle.MONTHLY
+                    }
 
                 val existing = existingSubscriptions.find { it.name.equals(candidate.name, ignoreCase = true) }
                 if (existing != null && (existing.status == SubscriptionStatus.ACTIVE || existing.status == SubscriptionStatus.CANCELLED)) {
@@ -130,7 +166,7 @@ object RecurringDetector {
                         status = SubscriptionStatus.CANDIDATE,
                         confidenceScore = candidate.confidenceScore,
                         reminderDaysBefore = 2,
-                    )
+                    ),
                 )
             }
         }
@@ -171,11 +207,12 @@ object RecurringDetector {
     private fun normalizeEntityKey(tx: Transaction): String {
         val base = tx.description.trim().lowercase()
         // Strip common noise prefixes / suffixes e.g. "UPI-", "POS ", "AUTOPAY ", "DEBIT ", digits
-        var cleaned = base
-            .replace(Regex("^(upi|pos|ach|e-mandate|autopay|standing instruction|neft|rtgs|imps)[-_/ ]*"), "")
-            .replace(Regex("[0-9]{5,}"), "") // strip account / ref numbers
-            .replace(Regex("@.*"), "") // strip upi handles
-            .trim()
+        var cleaned =
+            base
+                .replace(Regex("^(upi|pos|ach|e-mandate|autopay|standing instruction|neft|rtgs|imps)[-_/ ]*"), "")
+                .replace(Regex("[0-9]{5,}"), "") // strip account / ref numbers
+                .replace(Regex("@.*"), "") // strip upi handles
+                .trim()
 
         val merch = tx.merchantId
         if (cleaned.length < 3 && merch != null) {
@@ -185,11 +222,11 @@ object RecurringDetector {
         return cleaned.ifBlank { tx.description.trim().take(20) }
     }
 
-    private fun cleanDisplayName(rawKey: String): String {
-        return rawKey.split(" ")
+    private fun cleanDisplayName(rawKey: String): String =
+        rawKey
+            .split(" ")
             .filter { it.isNotBlank() }
             .joinToString(" ") { it.replaceFirstChar { char -> char.uppercase() } }
-    }
 
     private fun computeDayIntervals(sortedTxs: List<Transaction>): List<Int> {
         val intervals = mutableListOf<Int>()
@@ -203,8 +240,8 @@ object RecurringDetector {
         return intervals
     }
 
-    private fun matchCadence(medianIntervalDays: Double): Cadence? {
-        return when {
+    private fun matchCadence(medianIntervalDays: Double): Cadence? =
+        when {
             medianIntervalDays in 5.0..9.0 -> Cadence.WEEKLY
             medianIntervalDays in 12.0..16.0 -> Cadence.BIWEEKLY
             medianIntervalDays in 26.0..35.0 -> Cadence.MONTHLY
@@ -212,10 +249,12 @@ object RecurringDetector {
             medianIntervalDays in 345.0..385.0 -> Cadence.YEARLY
             else -> null
         }
-    }
 
-    private fun cadenceToDays(cadence: Cadence, fallbackDays: Int): Int {
-        return when (cadence) {
+    private fun cadenceToDays(
+        cadence: Cadence,
+        fallbackDays: Int,
+    ): Int =
+        when (cadence) {
             Cadence.DAILY -> 1
             Cadence.WEEKLY -> 7
             Cadence.BIWEEKLY -> 14
@@ -224,34 +263,43 @@ object RecurringDetector {
             Cadence.YEARLY -> 365
             Cadence.CUSTOM -> fallbackDays
         }
-    }
 
-    private fun computeMaxAmountVariance(amounts: List<Long>, median: Long): Double {
+    private fun computeMaxAmountVariance(
+        amounts: List<Long>,
+        median: Long,
+    ): Double {
         if (median == 0L) return 0.0
         val maxDiff = amounts.maxOf { abs(it - median) }
         return maxDiff.toDouble() / median.toDouble()
     }
 
-    private fun calculateConfidence(sampleCount: Int, intervalStdDev: Double, amountVariance: Double): Double {
-        val sampleScore = when {
-            sampleCount >= 4 -> 0.95
-            sampleCount == 3 -> 0.80
-            else -> 0.65
-        }
+    private fun calculateConfidence(
+        sampleCount: Int,
+        intervalStdDev: Double,
+        amountVariance: Double,
+    ): Double {
+        val sampleScore =
+            when {
+                sampleCount >= 4 -> 0.95
+                sampleCount == 3 -> 0.80
+                else -> 0.65
+            }
 
-        val intervalScore = when {
-            intervalStdDev <= 2.0 -> 1.0
-            intervalStdDev <= 4.0 -> 0.88
-            intervalStdDev <= 7.0 -> 0.72
-            else -> 0.50
-        }
+        val intervalScore =
+            when {
+                intervalStdDev <= 2.0 -> 1.0
+                intervalStdDev <= 4.0 -> 0.88
+                intervalStdDev <= 7.0 -> 0.72
+                else -> 0.50
+            }
 
-        val amountScore = when {
-            amountVariance <= 0.02 -> 1.0
-            amountVariance <= 0.10 -> 0.90
-            amountVariance <= 0.20 -> 0.75
-            else -> 0.55
-        }
+        val amountScore =
+            when {
+                amountVariance <= 0.02 -> 1.0
+                amountVariance <= 0.10 -> 0.90
+                amountVariance <= 0.20 -> 0.75
+                else -> 0.55
+            }
 
         val total = sampleScore * 0.40 + intervalScore * 0.35 + amountScore * 0.25
         return min(0.99, max(0.10, total))

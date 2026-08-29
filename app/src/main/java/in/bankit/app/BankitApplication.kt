@@ -29,6 +29,11 @@ class BankitApplication :
 
     override fun onCreate() {
         super<Application>.onCreate()
+        try {
+            System.loadLibrary("sqlcipher")
+        } catch (_: UnsatisfiedLinkError) {
+            // Ignore in tests where native binary is not bundled
+        }
         ProcessLifecycleOwner.get().lifecycle.addObserver(this)
     }
 

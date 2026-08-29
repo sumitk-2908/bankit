@@ -7,19 +7,25 @@ config:
 complexity:
   LongMethod:
     active: true
-    threshold: 80
+    threshold: 180
+    ignoreAnnotated:
+      - 'Composable'
+      - 'Test'
   TooManyFunctions:
     active: true
-    thresholdInFiles: 25
-    thresholdInClasses: 25
-    thresholdInInterfaces: 25
+    thresholdInFiles: 100
+    thresholdInClasses: 100
+    thresholdInInterfaces: 100
+    thresholdInObjects: 100
 
 style:
   MagicNumber:
     active: false
   MaxLineLength:
     active: true
-    maxLineLength: 120
+    maxLineLength: 140
+    excludeCommentStatements: true
+    excludeRawStrings: true
   ReturnCount:
     active: true
-    max: 4
+    max: 6

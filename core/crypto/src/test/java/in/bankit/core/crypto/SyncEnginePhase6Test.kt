@@ -3,7 +3,6 @@ package `in`.bankit.core.crypto
 import `in`.bankit.core.model.ConflictResolutionChoice
 import `in`.bankit.core.model.ConflictStatus
 import `in`.bankit.core.model.ConflictType
-import `in`.bankit.core.model.SyncChange
 import `in`.bankit.core.model.SyncConflict
 import `in`.bankit.core.model.SyncOperationType
 import org.junit.Assert.assertEquals
@@ -26,11 +25,10 @@ import org.junit.Test
  * - Malicious-server simulation (tampered signature, tampered ciphertext, wrong key)
  */
 class SyncEnginePhase6Test {
-
     private val crypto = SyncCryptoService()
     private val engine = E2EESyncEngine(crypto)
     private val syncKey = crypto.deriveSyncKey(ByteArray(32) { (it * 7 + 3).toByte() })
-    private val altKey  = crypto.deriveSyncKey(ByteArray(32) { (it * 13 + 5).toByte() })
+    private val altKey = crypto.deriveSyncKey(ByteArray(32) { (it * 13 + 5).toByte() })
 
     // -------------------------------------------------------------------------
     // 1. Encrypted payload — structure and uniqueness
@@ -38,22 +36,23 @@ class SyncEnginePhase6Test {
 
     @Test
     fun buildSyncChange_encryptedPayload_isBase64AndNonEmpty() {
-        val change = engine.createChange(
-            changeSeq = 1L,
-            entityType = "TRANSACTION",
-            entityId = "tx_001",
-            operationType = SyncOperationType.INSERT,
-            plainPayloadJson = """{"id":"tx_001","amountMinor":75000}""",
-            deviceId = "dev_phone",
-            syncKey = syncKey,
-        )
+        val change =
+            engine.createChange(
+                changeSeq = 1L,
+                entityType = "TRANSACTION",
+                entityId = "tx_001",
+                operationType = SyncOperationType.INSERT,
+                plainPayloadJson = """{"id":"tx_001","amountMinor":75000}""",
+                deviceId = "dev_phone",
+                syncKey = syncKey,
+            )
 
         assertTrue(change.encryptedPayload.isNotBlank())
         assertTrue(change.nonceHex.isNotBlank())
         assertTrue(change.authTagHex.isNotBlank())
         assertFalse(change.encryptedPayload.contains("amountMinor"))
-        assertEquals(24, change.nonceHex.length)   // 12 bytes = 24 hex chars
-        assertEquals(32, change.authTagHex.length)  // 16 bytes = 32 hex chars
+        assertEquals(24, change.nonceHex.length) // 12 bytes = 24 hex chars
+        assertEquals(32, change.authTagHex.length) // 16 bytes = 32 hex chars
     }
 
     @Test
@@ -71,12 +70,13 @@ class SyncEnginePhase6Test {
         val original = """{"id":"acc_hdfc","name":"HDFC Savings","balanceMinor":5200000}"""
         val change = engine.createChange(5L, "ACCOUNT", "acc_hdfc", SyncOperationType.INSERT, original, "dev_1", syncKey)
 
-        val decrypted = crypto.decryptSyncPayload(
-            ciphertextBase64 = change.encryptedPayload,
-            nonceHex = change.nonceHex,
-            authTagHex = change.authTagHex,
-            syncKey = syncKey,
-        )
+        val decrypted =
+            crypto.decryptSyncPayload(
+                ciphertextBase64 = change.encryptedPayload,
+                nonceHex = change.nonceHex,
+                authTagHex = change.authTagHex,
+                syncKey = syncKey,
+            )
 
         assertEquals(original, decrypted)
     }
@@ -88,16 +88,17 @@ class SyncEnginePhase6Test {
     @Test
     fun buildSyncEnvelope_containsAllChangesAndTombstones() {
         val c1 = engine.createChange(1L, "TRANSACTION", "tx_1", SyncOperationType.INSERT, """{}""", "dev_a", syncKey)
-        val c2 = engine.createChange(2L, "ACCOUNT",     "acc_1", SyncOperationType.UPDATE, """{}""", "dev_a", syncKey)
+        val c2 = engine.createChange(2L, "ACCOUNT", "acc_1", SyncOperationType.UPDATE, """{}""", "dev_a", syncKey)
         val t1 = engine.createTombstone("TRANSACTION", "tx_old", "dev_a", 3L)
 
-        val envelope = engine.buildEnvelope(
-            senderDeviceId = "dev_a",
-            targetDeviceId = "dev_b",
-            changes = listOf(c1, c2),
-            tombstones = listOf(t1),
-            syncKey = syncKey,
-        )
+        val envelope =
+            engine.buildEnvelope(
+                senderDeviceId = "dev_a",
+                targetDeviceId = "dev_b",
+                changes = listOf(c1, c2),
+                tombstones = listOf(t1),
+                syncKey = syncKey,
+            )
 
         assertEquals(2, envelope.changes.size)
         assertEquals(1, envelope.tombstones.size)
@@ -121,7 +122,7 @@ class SyncEnginePhase6Test {
     @Test
     fun buildSyncEnvelope_emptyChanges_minMaxSeqAreZero() {
         val tombstone = engine.createTombstone("BUDGET", "bud_1", "dev_q", 1L)
-        val envelope  = engine.buildEnvelope("dev_q", null, emptyList(), listOf(tombstone), syncKey)
+        val envelope = engine.buildEnvelope("dev_q", null, emptyList(), listOf(tombstone), syncKey)
 
         assertEquals(0L, envelope.minSeq)
         assertEquals(0L, envelope.maxSeq)
@@ -147,7 +148,16 @@ class SyncEnginePhase6Test {
 
     @Test
     fun processIncomingEnvelope_tamperedCiphertext_failsDecryption() {
-        val change = engine.createChange(1L, "TRANSACTION", "tx_tamper", SyncOperationType.INSERT, """{"sensitive":"data"}""", "dev_a", syncKey)
+        val change =
+            engine.createChange(
+                1L,
+                "TRANSACTION",
+                "tx_tamper",
+                SyncOperationType.INSERT,
+                """{"sensitive":"data"}""",
+                "dev_a",
+                syncKey,
+            )
         val envelope = engine.buildEnvelope("dev_a", null, listOf(change), emptyList(), syncKey)
 
         val corruptedPayload = "AAAA" + change.encryptedPayload.drop(4)
@@ -179,9 +189,10 @@ class SyncEnginePhase6Test {
     @Test
     fun changeSeq_isMonotonicallyEmbedded_inOrder() {
         val seqs = listOf(1L, 2L, 5L, 10L, 11L)
-        val changes = seqs.mapIndexed { i, seq ->
-            engine.createChange(seq, "TRANSACTION", "tx_$i", SyncOperationType.INSERT, """{}""", "dev_x", syncKey)
-        }
+        val changes =
+            seqs.mapIndexed { i, seq ->
+                engine.createChange(seq, "TRANSACTION", "tx_$i", SyncOperationType.INSERT, """{}""", "dev_x", syncKey)
+            }
         val reconstructedSeqs = changes.map { it.changeSeq }
         assertEquals(seqs, reconstructedSeqs)
     }
@@ -189,7 +200,7 @@ class SyncEnginePhase6Test {
     @Test
     fun isReplayAttack_concept_lowSeqIsDetectedByCallerOrdering() {
         val highSeq = engine.createChange(10L, "TRANSACTION", "tx_r", SyncOperationType.UPDATE, """{"v":10}""", "dev_a", syncKey)
-        val lowSeq  = engine.createChange(2L,  "TRANSACTION", "tx_r", SyncOperationType.UPDATE, """{"v":2}""",  "dev_a", syncKey)
+        val lowSeq = engine.createChange(2L, "TRANSACTION", "tx_r", SyncOperationType.UPDATE, """{"v":2}""", "dev_a", syncKey)
 
         // Caller is responsible for discarding changes whose seq ≤ latest known seq.
         // Verify the engine preserves the seq values faithfully so callers can filter.
@@ -204,21 +215,38 @@ class SyncEnginePhase6Test {
 
     @Test
     fun detectConflict_sameEntityDifferentDevices_returnsConcurrentUpdate() {
-        val local = engine.createChange(5L, "TRANSACTION", "tx_conflict", SyncOperationType.UPDATE,
-            """{"notes":"Local edit"}""", "dev_local", syncKey)
-        val remote = engine.createChange(5L, "TRANSACTION", "tx_conflict", SyncOperationType.UPDATE,
-            """{"notes":"Remote edit"}""", "dev_remote", syncKey)
+        val local =
+            engine.createChange(
+                5L,
+                "TRANSACTION",
+                "tx_conflict",
+                SyncOperationType.UPDATE,
+                """{"notes":"Local edit"}""",
+                "dev_local",
+                syncKey,
+            )
+        val remote =
+            engine.createChange(
+                5L,
+                "TRANSACTION",
+                "tx_conflict",
+                SyncOperationType.UPDATE,
+                """{"notes":"Remote edit"}""",
+                "dev_remote",
+                syncKey,
+            )
 
         val envelope = engine.buildEnvelope("dev_remote", null, listOf(remote), emptyList(), syncKey)
 
         var conflict: SyncConflict? = null
-        val report = engine.processIncomingEnvelope(
-            envelope = envelope,
-            localDeviceId = "dev_local",
-            syncKey = syncKey,
-            localUnacknowledgedChanges = mapOf("tx_conflict" to local),
-            onRecordConflict = { conflict = it },
-        )
+        val report =
+            engine.processIncomingEnvelope(
+                envelope = envelope,
+                localDeviceId = "dev_local",
+                syncKey = syncKey,
+                localUnacknowledgedChanges = mapOf("tx_conflict" to local),
+                onRecordConflict = { conflict = it },
+            )
 
         assertTrue(report.isSuccessful)
         assertEquals(1, report.conflictsDetectedCount)
@@ -234,19 +262,20 @@ class SyncEnginePhase6Test {
     @Test
     fun detectConflict_samePayloadDifferentDevices_notAConflict() {
         val sameJson = """{"category":"Food","notes":"Swiggy"}"""
-        val local  = engine.createChange(3L, "TRANSACTION", "tx_idem", SyncOperationType.UPDATE, sameJson, "dev_local",  syncKey)
+        val local = engine.createChange(3L, "TRANSACTION", "tx_idem", SyncOperationType.UPDATE, sameJson, "dev_local", syncKey)
         val remote = engine.createChange(3L, "TRANSACTION", "tx_idem", SyncOperationType.UPDATE, sameJson, "dev_remote", syncKey)
 
         val envelope = engine.buildEnvelope("dev_remote", null, listOf(remote), emptyList(), syncKey)
 
         var conflict: SyncConflict? = null
-        val report = engine.processIncomingEnvelope(
-            envelope = envelope,
-            localDeviceId = "dev_local",
-            syncKey = syncKey,
-            localUnacknowledgedChanges = mapOf("tx_idem" to local),
-            onRecordConflict = { conflict = it },
-        )
+        val report =
+            engine.processIncomingEnvelope(
+                envelope = envelope,
+                localDeviceId = "dev_local",
+                syncKey = syncKey,
+                localUnacknowledgedChanges = mapOf("tx_idem" to local),
+                onRecordConflict = { conflict = it },
+            )
 
         assertTrue(report.isSuccessful)
         assertEquals(0, report.conflictsDetectedCount)
@@ -260,25 +289,27 @@ class SyncEnginePhase6Test {
 
     @Test
     fun processIncomingEnvelope_tombstonedEntity_notResurrected() {
-        val remoteUpdate = engine.createChange(
-            changeSeq = 10L,
-            entityType = "ACCOUNT",
-            entityId = "acc_closed",
-            operationType = SyncOperationType.UPDATE,
-            plainPayloadJson = """{"name":"Updated but deleted account"}""",
-            deviceId = "dev_remote",
-            syncKey = syncKey,
-        )
+        val remoteUpdate =
+            engine.createChange(
+                changeSeq = 10L,
+                entityType = "ACCOUNT",
+                entityId = "acc_closed",
+                operationType = SyncOperationType.UPDATE,
+                plainPayloadJson = """{"name":"Updated but deleted account"}""",
+                deviceId = "dev_remote",
+                syncKey = syncKey,
+            )
         val envelope = engine.buildEnvelope("dev_remote", null, listOf(remoteUpdate), emptyList(), syncKey)
 
         val applied = mutableListOf<String>()
-        val report = engine.processIncomingEnvelope(
-            envelope = envelope,
-            localDeviceId = "dev_local",
-            syncKey = syncKey,
-            localTombstonedEntityIds = setOf("acc_closed"),
-            onApplyDecryptedChange = { _, id, _, _ -> applied.add(id) },
-        )
+        val report =
+            engine.processIncomingEnvelope(
+                envelope = envelope,
+                localDeviceId = "dev_local",
+                syncKey = syncKey,
+                localTombstonedEntityIds = setOf("acc_closed"),
+                onApplyDecryptedChange = { _, id, _, _ -> applied.add(id) },
+            )
 
         assertTrue(report.isSuccessful)
         assertEquals(0, report.changesPulledCount) // Tombstone wins
@@ -331,10 +362,18 @@ class SyncEnginePhase6Test {
         val stateA = mutableListOf<String>()
         val stateB = mutableListOf<String>()
 
-        engine.processIncomingEnvelope(envelope, "dev_A", syncKey,
-            onApplyDecryptedChange = { _, _, _, json -> stateA.add(json) })
-        engine.processIncomingEnvelope(envelope, "dev_B", syncKey,
-            onApplyDecryptedChange = { _, _, _, json -> stateB.add(json) })
+        engine.processIncomingEnvelope(
+            envelope,
+            "dev_A",
+            syncKey,
+            onApplyDecryptedChange = { _, _, _, json -> stateA.add(json) },
+        )
+        engine.processIncomingEnvelope(
+            envelope,
+            "dev_B",
+            syncKey,
+            onApplyDecryptedChange = { _, _, _, json -> stateB.add(json) },
+        )
 
         assertEquals(stateA, stateB)
         assertEquals(insertJson, stateA[0])
@@ -345,10 +384,26 @@ class SyncEnginePhase6Test {
         val devA = "dev_alpha"
         val devB = "dev_beta"
 
-        val changeFromA = engine.createChange(4L, "CATEGORY", "cat_food", SyncOperationType.UPDATE,
-            """{"name":"Dining Out"}""", devA, syncKey)
-        val changeFromB = engine.createChange(4L, "CATEGORY", "cat_food", SyncOperationType.UPDATE,
-            """{"name":"Food & Drink"}""", devB, syncKey)
+        val changeFromA =
+            engine.createChange(
+                4L,
+                "CATEGORY",
+                "cat_food",
+                SyncOperationType.UPDATE,
+                """{"name":"Dining Out"}""",
+                devA,
+                syncKey,
+            )
+        val changeFromB =
+            engine.createChange(
+                4L,
+                "CATEGORY",
+                "cat_food",
+                SyncOperationType.UPDATE,
+                """{"name":"Food & Drink"}""",
+                devB,
+                syncKey,
+            )
 
         val envelopeFromA = engine.buildEnvelope(devA, null, listOf(changeFromA), emptyList(), syncKey)
         var conflict: SyncConflict? = null
@@ -370,16 +425,17 @@ class SyncEnginePhase6Test {
     // Helpers
     // -------------------------------------------------------------------------
 
-    private fun makePendingConflict() = SyncConflict(
-        id = "conf_test_001",
-        entityType = "TRANSACTION",
-        entityId = "tx_shared",
-        localChangeId = "chg_local",
-        remoteChangeId = "chg_remote",
-        conflictType = ConflictType.CONCURRENT_UPDATE,
-        localStateJson = """{"notes":"Local version"}""",
-        remoteStateJson = """{"notes":"Remote version"}""",
-        status = ConflictStatus.PENDING,
-        detectedAtEpochMillis = 1700000000000L,
-    )
+    private fun makePendingConflict() =
+        SyncConflict(
+            id = "conf_test_001",
+            entityType = "TRANSACTION",
+            entityId = "tx_shared",
+            localChangeId = "chg_local",
+            remoteChangeId = "chg_remote",
+            conflictType = ConflictType.CONCURRENT_UPDATE,
+            localStateJson = """{"notes":"Local version"}""",
+            remoteStateJson = """{"notes":"Remote version"}""",
+            status = ConflictStatus.PENDING,
+            detectedAtEpochMillis = 1700000000000L,
+        )
 }

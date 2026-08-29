@@ -14,7 +14,6 @@ import java.util.UUID
 class E2EESyncEngine(
     private val cryptoService: SyncCryptoService = SyncCryptoService(),
 ) {
-
     /**
      * Creates an encrypted sync change representation of a local mutation.
      */
@@ -51,8 +50,8 @@ class E2EESyncEngine(
         entityId: String,
         deviceId: String,
         syncSeq: Long,
-    ): SyncTombstone {
-        return SyncTombstone(
+    ): SyncTombstone =
+        SyncTombstone(
             id = "tomb_${UUID.randomUUID().toString().take(12)}",
             entityType = entityType,
             entityId = entityId,
@@ -60,7 +59,6 @@ class E2EESyncEngine(
             deviceId = deviceId,
             syncSeq = syncSeq,
         )
-    }
 
     /**
      * Builds an authenticated sync envelope containing pending changes and tombstones.
@@ -101,7 +99,12 @@ class E2EESyncEngine(
         syncKey: ByteArray,
         localTombstonedEntityIds: Set<String> = emptySet(),
         localUnacknowledgedChanges: Map<String, SyncChange> = emptyMap(), // entityId -> local SyncChange
-        onApplyDecryptedChange: (entityType: String, entityId: String, op: SyncOperationType, decryptedJson: String) -> Unit = { _, _, _, _ -> },
+        onApplyDecryptedChange: (
+            entityType: String,
+            entityId: String,
+            op: SyncOperationType,
+            decryptedJson: String,
+        ) -> Unit = { _, _, _, _ -> },
         onApplyTombstone: (tombstone: SyncTombstone) -> Unit = {},
         onRecordConflict: (conflict: SyncConflict) -> Unit = {},
     ): SyncSessionReport {
@@ -109,10 +112,13 @@ class E2EESyncEngine(
         val sessionId = "sync_session_${UUID.randomUUID().toString().take(8)}"
 
         // 1. Signature & Authenticity Check
-        val headerData = "${envelope.envelopeId}:${envelope.senderDeviceId}:${envelope.minSeq}:${envelope.maxSeq}:${envelope.changes.size}:${envelope.tombstones.size}"
-        val isSignatureValid = envelope.signatureHex?.let {
-            cryptoService.verifyEnvelopeSignature(headerData, it, syncKey)
-        } ?: false
+        val headerData =
+            "${envelope.envelopeId}:${envelope.senderDeviceId}:" +
+                "${envelope.minSeq}:${envelope.maxSeq}:${envelope.changes.size}:${envelope.tombstones.size}"
+        val isSignatureValid =
+            envelope.signatureHex?.let {
+                cryptoService.verifyEnvelopeSignature(headerData, it, syncKey)
+            } ?: false
 
         if (!isSignatureValid) {
             return SyncSessionReport(
@@ -146,53 +152,56 @@ class E2EESyncEngine(
                 continue
             }
 
-            val decryptedJson = try {
-                cryptoService.decryptSyncPayload(
-                    ciphertextBase64 = change.encryptedPayload,
-                    nonceHex = change.nonceHex,
-                    authTagHex = change.authTagHex,
-                    syncKey = syncKey,
-                )
-            } catch (e: Exception) {
-                return SyncSessionReport(
-                    sessionId = sessionId,
-                    startedAtEpochMillis = startTime,
-                    completedAtEpochMillis = System.currentTimeMillis(),
-                    changesPushedCount = 0,
-                    changesPulledCount = pulledChanges,
-                    conflictsDetectedCount = conflictsDetected,
-                    tombstonesAppliedCount = tombstonesApplied,
-                    isSuccessful = false,
-                    errorMessage = "Failed to decrypt change ${change.id}: ${e.message}",
-                )
-            }
+            val decryptedJson =
+                try {
+                    cryptoService.decryptSyncPayload(
+                        ciphertextBase64 = change.encryptedPayload,
+                        nonceHex = change.nonceHex,
+                        authTagHex = change.authTagHex,
+                        syncKey = syncKey,
+                    )
+                } catch (e: Exception) {
+                    return SyncSessionReport(
+                        sessionId = sessionId,
+                        startedAtEpochMillis = startTime,
+                        completedAtEpochMillis = System.currentTimeMillis(),
+                        changesPushedCount = 0,
+                        changesPulledCount = pulledChanges,
+                        conflictsDetectedCount = conflictsDetected,
+                        tombstonesAppliedCount = tombstonesApplied,
+                        isSuccessful = false,
+                        errorMessage = "Failed to decrypt change ${change.id}: ${e.message}",
+                    )
+                }
 
             // Check for concurrent conflict with local unacknowledged edits
             val localConflictCandidate = localUnacknowledgedChanges[change.entityId]
             if (localConflictCandidate != null && localConflictCandidate.deviceId != change.deviceId) {
-                val localDecrypted = runCatching {
-                    cryptoService.decryptSyncPayload(
-                        ciphertextBase64 = localConflictCandidate.encryptedPayload,
-                        nonceHex = localConflictCandidate.nonceHex,
-                        authTagHex = localConflictCandidate.authTagHex,
-                        syncKey = syncKey,
-                    )
-                }.getOrDefault("{ \"error\": \"cannot decrypt local state\" }")
+                val localDecrypted =
+                    runCatching {
+                        cryptoService.decryptSyncPayload(
+                            ciphertextBase64 = localConflictCandidate.encryptedPayload,
+                            nonceHex = localConflictCandidate.nonceHex,
+                            authTagHex = localConflictCandidate.authTagHex,
+                            syncKey = syncKey,
+                        )
+                    }.getOrDefault("{ \"error\": \"cannot decrypt local state\" }")
 
                 if (localDecrypted != decryptedJson) {
                     conflictsDetected++
-                    val conflict = SyncConflict(
-                        id = "conf_${UUID.randomUUID().toString().take(12)}",
-                        entityType = change.entityType,
-                        entityId = change.entityId,
-                        localChangeId = localConflictCandidate.id,
-                        remoteChangeId = change.id,
-                        conflictType = ConflictType.CONCURRENT_UPDATE,
-                        localStateJson = localDecrypted,
-                        remoteStateJson = decryptedJson,
-                        status = ConflictStatus.PENDING,
-                        detectedAtEpochMillis = System.currentTimeMillis(),
-                    )
+                    val conflict =
+                        SyncConflict(
+                            id = "conf_${UUID.randomUUID().toString().take(12)}",
+                            entityType = change.entityType,
+                            entityId = change.entityId,
+                            localChangeId = localConflictCandidate.id,
+                            remoteChangeId = change.id,
+                            conflictType = ConflictType.CONCURRENT_UPDATE,
+                            localStateJson = localDecrypted,
+                            remoteStateJson = decryptedJson,
+                            status = ConflictStatus.PENDING,
+                            detectedAtEpochMillis = System.currentTimeMillis(),
+                        )
                     onRecordConflict(conflict)
                     continue
                 }
@@ -224,11 +233,12 @@ class E2EESyncEngine(
         choice: ConflictResolutionChoice,
     ): SyncConflict {
         val now = System.currentTimeMillis()
-        val status = when (choice) {
-            ConflictResolutionChoice.KEEP_LOCAL -> ConflictStatus.RESOLVED_LOCAL
-            ConflictResolutionChoice.ACCEPT_REMOTE -> ConflictStatus.RESOLVED_REMOTE
-            ConflictResolutionChoice.MERGE -> ConflictStatus.RESOLVED_MERGE
-        }
+        val status =
+            when (choice) {
+                ConflictResolutionChoice.KEEP_LOCAL -> ConflictStatus.RESOLVED_LOCAL
+                ConflictResolutionChoice.ACCEPT_REMOTE -> ConflictStatus.RESOLVED_REMOTE
+                ConflictResolutionChoice.MERGE -> ConflictStatus.RESOLVED_MERGE
+            }
         return conflict.copy(
             status = status,
             resolvedAtEpochMillis = now,

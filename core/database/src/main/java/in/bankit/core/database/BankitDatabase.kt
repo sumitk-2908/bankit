@@ -81,7 +81,6 @@ abstract class BankitDatabase : RoomDatabase() {
     companion object {
         const val SCHEMA_VERSION = 7
 
-
         val MIGRATION_1_2 =
             object : Migration(1, 2) {
                 override fun migrate(database: SupportSQLiteDatabase) {
@@ -396,7 +395,10 @@ abstract class BankitDatabase : RoomDatabase() {
             )
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_series_name` ON `recurring_series` (`name`)")
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_series_status` ON `recurring_series` (`status`)")
-            database.execSQL("CREATE INDEX IF NOT EXISTS `index_recurring_series_nextExpectedDateEpochMillis` ON `recurring_series` (`nextExpectedDateEpochMillis`)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_recurring_series_nextExpectedDateEpochMillis` " +
+                    "ON `recurring_series` (`nextExpectedDateEpochMillis`)",
+            )
 
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS `subscriptions` (" +
@@ -409,7 +411,10 @@ abstract class BankitDatabase : RoomDatabase() {
             )
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_name` ON `subscriptions` (`name`)")
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_status` ON `subscriptions` (`status`)")
-            database.execSQL("CREATE INDEX IF NOT EXISTS `index_subscriptions_nextRenewalDateEpochMillis` ON `subscriptions` (`nextRenewalDateEpochMillis`)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_subscriptions_nextRenewalDateEpochMillis` " +
+                    "ON `subscriptions` (`nextRenewalDateEpochMillis`)",
+            )
 
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS `insight_states` (" +
@@ -421,7 +426,9 @@ abstract class BankitDatabase : RoomDatabase() {
             )
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_insight_states_type` ON `insight_states` (`type`)")
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_insight_states_isDismissed` ON `insight_states` (`isDismissed`)")
-            database.execSQL("CREATE INDEX IF NOT EXISTS `index_insight_states_createdAtEpochMillis` ON `insight_states` (`createdAtEpochMillis`)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_insight_states_createdAtEpochMillis` ON `insight_states` (`createdAtEpochMillis`)",
+            )
 
             database.execSQL(
                 "CREATE TABLE IF NOT EXISTS `analytics_cache` (" +
@@ -471,7 +478,9 @@ abstract class BankitDatabase : RoomDatabase() {
                     "`isAcknowledged` INTEGER NOT NULL, PRIMARY KEY(`id`))",
             )
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_changes_changeSeq` ON `sync_changes` (`changeSeq`)")
-            database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_changes_entityType_entityId` ON `sync_changes` (`entityType`, `entityId`)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sync_changes_entityType_entityId` ON `sync_changes` (`entityType`, `entityId`)",
+            )
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_changes_isAcknowledged` ON `sync_changes` (`isAcknowledged`)")
 
             database.execSQL(
@@ -480,7 +489,9 @@ abstract class BankitDatabase : RoomDatabase() {
                     "`deletedAtEpochMillis` INTEGER NOT NULL, `deviceId` TEXT NOT NULL, " +
                     "`syncSeq` INTEGER NOT NULL, PRIMARY KEY(`id`))",
             )
-            database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_tombstones_entityType_entityId` ON `sync_tombstones` (`entityType`, `entityId`)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sync_tombstones_entityType_entityId` ON `sync_tombstones` (`entityType`, `entityId`)",
+            )
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_tombstones_syncSeq` ON `sync_tombstones` (`syncSeq`)")
 
             database.execSQL(
@@ -493,9 +504,12 @@ abstract class BankitDatabase : RoomDatabase() {
                     "`resolutionChoice` TEXT, PRIMARY KEY(`id`))",
             )
             database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_conflicts_status` ON `sync_conflicts` (`status`)")
-            database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_conflicts_entityType_entityId` ON `sync_conflicts` (`entityType`, `entityId`)")
-            database.execSQL("CREATE INDEX IF NOT EXISTS `index_sync_conflicts_detectedAtEpochMillis` ON `sync_conflicts` (`detectedAtEpochMillis`)")
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sync_conflicts_entityType_entityId` ON `sync_conflicts` (`entityType`, `entityId`)",
+            )
+            database.execSQL(
+                "CREATE INDEX IF NOT EXISTS `index_sync_conflicts_detectedAtEpochMillis` ON `sync_conflicts` (`detectedAtEpochMillis`)",
+            )
         }
     }
 }
-

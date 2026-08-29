@@ -5,14 +5,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class SecurityEnvironmentDetectorTest {
-
     @Test
     fun detectEnvironmentSecurity_standardCleanEnvironment_reportsSecure() {
-        val detector = SecurityEnvironmentDetector(
-            fileExists = { false },
-            buildTagsProvider = { "release-keys" },
-            keyStoreProviders = { listOf("AndroidKeyStore") },
-        )
+        val detector =
+            SecurityEnvironmentDetector(
+                fileExists = { false },
+                buildTagsProvider = { "release-keys" },
+                keyStoreProviders = { listOf("AndroidKeyStore") },
+            )
 
         val status = detector.detectEnvironmentSecurity()
         assertFalse(status.isRootDetected)
@@ -24,11 +24,12 @@ class SecurityEnvironmentDetectorTest {
 
     @Test
     fun detectEnvironmentSecurity_withSuBinary_reportsRootDetected() {
-        val detector = SecurityEnvironmentDetector(
-            fileExists = { path -> path == "/system/xbin/su" },
-            buildTagsProvider = { "release-keys" },
-            keyStoreProviders = { listOf("AndroidKeyStore") },
-        )
+        val detector =
+            SecurityEnvironmentDetector(
+                fileExists = { path -> path == "/system/xbin/su" },
+                buildTagsProvider = { "release-keys" },
+                keyStoreProviders = { listOf("AndroidKeyStore") },
+            )
 
         val status = detector.detectEnvironmentSecurity()
         assertTrue(status.isRootDetected)
@@ -38,11 +39,12 @@ class SecurityEnvironmentDetectorTest {
 
     @Test
     fun detectEnvironmentSecurity_withTestKeys_reportsTestKeysBuild() {
-        val detector = SecurityEnvironmentDetector(
-            fileExists = { false },
-            buildTagsProvider = { "test-keys,dev-build" },
-            keyStoreProviders = { listOf("AndroidKeyStore") },
-        )
+        val detector =
+            SecurityEnvironmentDetector(
+                fileExists = { false },
+                buildTagsProvider = { "test-keys,dev-build" },
+                keyStoreProviders = { listOf("AndroidKeyStore") },
+            )
 
         val status = detector.detectEnvironmentSecurity()
         assertTrue(status.isTestKeysBuild)

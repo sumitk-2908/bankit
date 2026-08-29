@@ -7,7 +7,6 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class CsvParserFuzzTest {
-
     @Test
     fun parse_exceedingMaxSize_throwsIllegalArgumentException() {
         val oversizedContent = "A".repeat(5 * 1024 * 1024 + 10)
@@ -18,14 +17,15 @@ class CsvParserFuzzTest {
 
     @Test
     fun parse_formulaInjectionCharacters_areSanitizedWithSingleQuote() {
-        val maliciousCsv = """
+        val maliciousCsv =
+            """
             Date,Description,Amount
             2026-08-01,=cmd|' /C calc'!A0,100
             2026-08-02,+SUM(1+1),200
             2026-08-03,-cmd.exe,300
             2026-08-04,@IMPORT('http://evil.com'),400
             2026-08-05,-150.50,500
-        """.trimIndent()
+            """.trimIndent()
 
         val parsed = BankitCsvParser.parse(maliciousCsv, sanitizeFormulas = true)
         assertEquals(6, parsed.size)
@@ -59,11 +59,12 @@ class CsvParserFuzzTest {
 
     @Test
     fun parse_unbalancedQuotesAndSpecialCharacters_recoversGracefully() {
-        val jaggedCsv = """
+        val jaggedCsv =
+            """
             "Date","Merchant","Amount"
             "2026-08-01","Unclosed Quote,100
             "2026-08-02","Normal",200
-        """.trimIndent()
+            """.trimIndent()
 
         val parsed = BankitCsvParser.parse(jaggedCsv)
         assertNotNull(parsed)

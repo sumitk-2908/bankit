@@ -3,7 +3,10 @@ package `in`.bankit.core.model
 import kotlinx.serialization.Serializable
 
 @Serializable
-enum class AutoLockTimeout(val label: String, val timeoutMillis: Long) {
+enum class AutoLockTimeout(
+    val label: String,
+    val timeoutMillis: Long,
+) {
     IMMEDIATE("Immediate on exit", 0L),
     ONE_MINUTE("1 minute", 60_000L),
     FIVE_MINUTES("5 minutes", 300_000L),

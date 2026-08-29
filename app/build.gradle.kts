@@ -1,8 +1,40 @@
+import java.util.Properties
+
 plugins {
     alias(libs.plugins.android.application)
     alias(libs.plugins.kotlin.android)
     alias(libs.plugins.kotlin.compose)
 }
+
+val keystorePropertiesFile =
+    rootProject.file("keystore.properties").takeIf { it.exists() }
+        ?: project.file("keystore.properties").takeIf { it.exists() }
+val keystoreProperties =
+    Properties().apply {
+        if (keystorePropertiesFile != null && keystorePropertiesFile.exists()) {
+            load(keystorePropertiesFile.inputStream())
+        }
+    }
+
+val releaseKeystorePath =
+    System.getenv("BANKIT_RELEASE_KEYSTORE_PATH")
+        ?: project.findProperty("BANKIT_RELEASE_KEYSTORE_PATH")?.toString()
+        ?: keystoreProperties.getProperty("storeFile")
+
+val releaseKeystorePassword =
+    System.getenv("BANKIT_RELEASE_KEYSTORE_PASSWORD")
+        ?: project.findProperty("BANKIT_RELEASE_KEYSTORE_PASSWORD")?.toString()
+        ?: keystoreProperties.getProperty("storePassword")
+
+val releaseKeyAlias =
+    System.getenv("BANKIT_RELEASE_KEY_ALIAS")
+        ?: project.findProperty("BANKIT_RELEASE_KEY_ALIAS")?.toString()
+        ?: keystoreProperties.getProperty("keyAlias")
+
+val releaseKeyPassword =
+    System.getenv("BANKIT_RELEASE_KEY_PASSWORD")
+        ?: project.findProperty("BANKIT_RELEASE_KEY_PASSWORD")?.toString()
+        ?: keystoreProperties.getProperty("keyPassword")
 
 android {
     namespace = "in.bankit.app"
@@ -18,6 +50,21 @@ android {
         vectorDrawables.useSupportLibrary = true
     }
 
+    signingConfigs {
+        if (!releaseKeystorePath.isNullOrBlank() && file(releaseKeystorePath).exists()) {
+            create("release") {
+                storeFile = file(releaseKeystorePath)
+                storePassword = releaseKeystorePassword
+                keyAlias = releaseKeyAlias
+                keyPassword = releaseKeyPassword
+                enableV1Signing = true
+                enableV2Signing = true
+                enableV3Signing = true
+                enableV4Signing = true
+            }
+        }
+    }
+
     buildTypes {
         debug {
             applicationIdSuffix = ".debug"
@@ -30,6 +77,9 @@ android {
                 getDefaultProguardFile("proguard-android-optimize.txt"),
                 "proguard-rules.pro",
             )
+            signingConfigs.findByName("release")?.let {
+                signingConfig = it
+            }
         }
     }
 

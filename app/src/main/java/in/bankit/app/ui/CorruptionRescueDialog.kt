@@ -2,10 +2,7 @@ package `in`.bankit.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
-import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.RoundedCornerShape
@@ -15,10 +12,8 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.OutlinedButton
-import androidx.compose.material3.OutlinedTextField
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
@@ -27,7 +22,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -57,13 +51,15 @@ fun CorruptionRescueDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    "If the encrypted vault suffers SQLite corruption, key invalidation, or unexpected errors, use these emergency rescue tools to inspect or salvage records.",
+                    "If the encrypted vault suffers SQLite corruption, key invalidation, or unexpected errors, " +
+                        "use these emergency rescue tools to inspect or salvage records.",
                     style = MaterialTheme.typography.bodySmall,
                 )
 
@@ -122,7 +118,9 @@ fun CorruptionRescueDialog(
                                         val res = onAttemptSalvageExport()
                                         if (res.isSuccess) {
                                             val payload = res.getOrThrow()
-                                            salvageDump = "Salvaged: ${payload.accounts.size} accounts, ${payload.transactions.size} transactions, ${payload.budgets.size} budgets."
+                                            salvageDump =
+                                                "Salvaged: ${payload.accounts.size} accounts, " +
+                                                "${payload.transactions.size} transactions, ${payload.budgets.size} budgets."
                                             salvageError = null
                                         } else {
                                             salvageError = res.exceptionOrNull()?.message ?: "Salvage failed"
@@ -138,7 +136,12 @@ fun CorruptionRescueDialog(
                             Text("Execute Read-Only Salvage")
                         }
                         salvageDump?.let { dump ->
-                            Text("✓ $dump", color = Color(0xFF2E7D32), style = MaterialTheme.typography.bodySmall, fontWeight = FontWeight.Medium)
+                            Text(
+                                "✓ $dump",
+                                color = Color(0xFF2E7D32),
+                                style = MaterialTheme.typography.bodySmall,
+                                fontWeight = FontWeight.Medium,
+                            )
                         }
                         salvageError?.let { err ->
                             Text("⚠️ $err", color = Color(0xFFC62828), style = MaterialTheme.typography.bodySmall)

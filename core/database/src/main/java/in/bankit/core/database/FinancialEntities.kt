@@ -515,4 +515,3 @@ data class SyncConflictEntity(
     val resolvedAtEpochMillis: Long? = null,
     val resolutionChoice: String? = null,
 )
-

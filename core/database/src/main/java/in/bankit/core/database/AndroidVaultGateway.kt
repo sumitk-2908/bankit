@@ -88,6 +88,7 @@ class AndroidVaultGateway(
                         database = candidate
                         opened = null
                     } catch (error: Exception) {
+                        android.util.Log.e("Bankit", "Vault creation failed with exception", error)
                         runCatching { opened?.close() }.exceptionOrNull()?.let(error::addSuppressed)
                         runCatching(::deleteDatabaseArtifacts).exceptionOrNull()?.let(error::addSuppressed)
                         runCatching(keyStore::destroy).exceptionOrNull()?.let(error::addSuppressed)

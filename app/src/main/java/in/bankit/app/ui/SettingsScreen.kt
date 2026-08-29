@@ -4,7 +4,6 @@ import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -60,8 +59,8 @@ fun SettingsScreen(
     onExportCsvSanitized: suspend () -> String,
     onExportJsonPlaintext: suspend () -> String,
     onAttemptSalvageExport: suspend () -> Result<RescuePayload>,
-    onOpenExternalIntegrations: () -> Unit = {},
     modifier: Modifier = Modifier,
+    onOpenExternalIntegrations: () -> Unit = {},
 ) {
     var showExportDialog by remember { mutableStateOf(false) }
     var showRestoreDialog by remember { mutableStateOf(false) }
@@ -72,6 +71,7 @@ fun SettingsScreen(
     var showPrivacySettingsDialog by remember { mutableStateOf(false) }
     var showExportDataDialog by remember { mutableStateOf(false) }
     var showCorruptionRescueDialog by remember { mutableStateOf(false) }
+    var showPrivacyPolicyDialog by remember { mutableStateOf(false) }
 
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -127,6 +127,16 @@ fun SettingsScreen(
                 onOpenRescue = { showCorruptionRescueDialog = true },
             )
         }
+
+        item {
+            AboutBankitCard(
+                onOpenPrivacyPolicy = { showPrivacyPolicyDialog = true },
+            )
+        }
+    }
+
+    if (showPrivacyPolicyDialog) {
+        PrivacyPolicyDialog(onDismiss = { showPrivacyPolicyDialog = false })
     }
 
     if (showSecurityStatusDialog) {
@@ -251,7 +261,12 @@ private fun SecurityCard(
             val envStatus = securityStatus.environmentSecurity
             StatusRow(
                 title = "Device Environment",
-                subtitle = if (envStatus.isEnvironmentCompromised) "Compromised environment detected" else "Standard Android security environment",
+                subtitle =
+                    if (envStatus.isEnvironmentCompromised) {
+                        "Compromised environment detected"
+                    } else {
+                        "Standard Android security environment"
+                    },
                 badge = if (envStatus.isEnvironmentCompromised) "WARNING" else "SECURE",
             )
 
@@ -313,11 +328,12 @@ private fun BackupCard(
     onOpenDataExport: () -> Unit,
 ) {
     val freshness = securityStatus.backupFreshness
-    val (badgeText, badgeColor) = when (freshness.status) {
-        BackupFreshnessStatus.UP_TO_DATE -> "FRESH" to Color(0xFF2E7D32)
-        BackupFreshnessStatus.STALE -> "STALE (>7d)" to Color(0xFFE65100)
-        BackupFreshnessStatus.NEVER_BACKED_UP -> "NEVER BACKED UP" to Color(0xFFC62828)
-    }
+    val (badgeText, badgeColor) =
+        when (freshness.status) {
+            BackupFreshnessStatus.UP_TO_DATE -> "FRESH" to Color(0xFF2E7D32)
+            BackupFreshnessStatus.STALE -> "STALE (>7d)" to Color(0xFFE65100)
+            BackupFreshnessStatus.NEVER_BACKED_UP -> "NEVER BACKED UP" to Color(0xFFC62828)
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -421,9 +437,7 @@ private fun IngestionCard(
 }
 
 @Composable
-private fun NotificationIngestionCard(
-    onOpenSimulator: () -> Unit,
-) {
+private fun NotificationIngestionCard(onOpenSimulator: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -450,7 +464,8 @@ private fun NotificationIngestionCard(
                 }
             }
             Text(
-                "Locally extracts transaction amounts, counterparties, and reference numbers from supported banking app alerts. OTPs and promo messages are discarded immediately.",
+                "Locally extracts transaction amounts, counterparties, and reference numbers from supported banking app alerts. " +
+                    "OTPs and promo messages are discarded immediately.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray,
             )
@@ -463,9 +478,7 @@ private fun NotificationIngestionCard(
 }
 
 @Composable
-private fun ExternalIntegrationsCard(
-    onOpen: () -> Unit,
-) {
+private fun ExternalIntegrationsCard(onOpen: () -> Unit) {
     Card(
         modifier = Modifier.fillMaxWidth(),
         shape = RoundedCornerShape(16.dp),
@@ -483,7 +496,7 @@ private fun ExternalIntegrationsCard(
                     color = MaterialTheme.colorScheme.tertiaryContainer,
                 ) {
                     Text(
-                        "AA & E2EE SYNC",
+                        "SANDBOX PREVIEW",
                         modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp),
                         style = MaterialTheme.typography.labelSmall,
                         fontWeight = FontWeight.Bold,
@@ -492,7 +505,8 @@ private fun ExternalIntegrationsCard(
                 }
             }
             Text(
-                "Verifiable Account Aggregator consent management under ReBIT guidelines, and Zero-Knowledge end-to-end encrypted multi-device sync with tombstone conflict resolution.",
+                "Simulated on-device Account Aggregator consent lifecycles and Zero-Knowledge E2EE multi-device sync. " +
+                    "Bankit operates 100% offline with zero remote network permissions.",
                 style = MaterialTheme.typography.bodySmall,
                 color = Color.Gray,
             )
@@ -522,7 +536,8 @@ private fun DangerZoneCard(
                 fontWeight = FontWeight.Bold,
             )
             Text(
-                "Perform database rescue drills, unencrypted salvage exports, or permanently wipe the local database and cryptographic keys.",
+                "Perform database rescue drills, unencrypted salvage exports, or permanently wipe the local database " +
+                    "and cryptographic keys.",
                 style = MaterialTheme.typography.bodySmall,
             )
             Row(
@@ -539,6 +554,42 @@ private fun DangerZoneCard(
                 ) {
                     Text("Wipe Vault")
                 }
+            }
+        }
+    }
+}
+
+@Composable
+private fun AboutBankitCard(onOpenPrivacyPolicy: () -> Unit) {
+    Card(
+        modifier = Modifier.fillMaxWidth(),
+        shape = RoundedCornerShape(16.dp),
+        colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant.copy(alpha = 0.5f)),
+    ) {
+        Column(modifier = Modifier.padding(18.dp), verticalArrangement = Arrangement.spacedBy(10.dp)) {
+            Row(
+                modifier = Modifier.fillMaxWidth(),
+                horizontalArrangement = Arrangement.SpaceBetween,
+                verticalAlignment = Alignment.CenterVertically,
+            ) {
+                Text("About Bankit", style = MaterialTheme.typography.titleMedium, fontWeight = FontWeight.SemiBold)
+                Text(
+                    "v0.1.0-alpha01",
+                    style = MaterialTheme.typography.labelMedium,
+                    fontWeight = FontWeight.Bold,
+                    color = MaterialTheme.colorScheme.primary,
+                )
+            }
+            Text(
+                "Android-first, local-first personal finance application with zero cloud telemetry and hardware-backed encryption.",
+                style = MaterialTheme.typography.bodySmall,
+                color = Color.Gray,
+            )
+            OutlinedButton(
+                onClick = onOpenPrivacyPolicy,
+                modifier = Modifier.fillMaxWidth(),
+            ) {
+                Text("View Privacy Policy & Offline Guarantees")
             }
         }
     }
@@ -562,7 +613,8 @@ private fun ExportBackupDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Your backup will be encrypted with AES-256-GCM using your recovery passphrase. Store this passphrase safely; nobody can recover it for you.",
+                    "Your backup will be encrypted with AES-256-GCM using your recovery passphrase. Store this passphrase safely; " +
+                        "nobody can recover it for you.",
                     style = MaterialTheme.typography.bodySmall,
                 )
 
@@ -660,7 +712,8 @@ fun RestoreBackupDialog(
         text = {
             Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
                 Text(
-                    "Restoring will overwrite your current active ledger with the contents of the backup. Ensure you have the correct recovery passphrase.",
+                    "Restoring will overwrite your current active ledger with the contents of the backup. Ensure you have " +
+                        "the correct recovery passphrase.",
                     style = MaterialTheme.typography.bodySmall,
                 )
 
@@ -738,7 +791,8 @@ private fun ResetVaultDialog(
         title = { Text("Permanently Delete Vault?", color = MaterialTheme.colorScheme.error, fontWeight = FontWeight.Bold) },
         text = {
             Text(
-                "This action cannot be undone. All your financial accounts, transactions, and hardware keys will be permanently deleted from this device.",
+                "This action cannot be undone. All your financial accounts, transactions, and hardware keys will be " +
+                    "permanently deleted from this device.",
             )
         },
         confirmButton = {

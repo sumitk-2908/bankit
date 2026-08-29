@@ -4,7 +4,6 @@ import org.junit.Assert.assertEquals
 import org.junit.Test
 
 class ExportSanitizationSecurityTest {
-
     @Test
     fun sanitizeCsvField_withFormulaPrefixes_escapesProperly() {
         assertEquals("'=1+1", FinanceRepository.sanitizeCsvField("=1+1"))

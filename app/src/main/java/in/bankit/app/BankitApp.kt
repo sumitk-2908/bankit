@@ -20,6 +20,9 @@ import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableStateOf
+import androidx.compose.runtime.remember
+import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.text.font.FontWeight
@@ -37,9 +40,6 @@ import `in`.bankit.app.ui.RefundReversalDialog
 import `in`.bankit.app.ui.SettingsScreen
 import `in`.bankit.app.ui.TransactionsScreen
 import `in`.bankit.domain.vault.RecoveryReason
-import androidx.compose.runtime.mutableStateOf
-import androidx.compose.runtime.remember
-import androidx.compose.runtime.setValue
 import `in`.bankit.domain.vault.VaultState
 
 @Composable
@@ -54,20 +54,22 @@ fun BankitApp(
         VaultState.Locked -> LockedScreen(requestUnlock)
         VaultState.Unlocking, VaultState.Migrating -> ProgressScreen()
         VaultState.Unlocked -> MainAppShell(viewModel)
-        is VaultState.RecoveryRequired -> RecoveryScreen(
-            reason = current.reason,
-            onResetVault = viewModel::resetVault,
-            onRunIntegrityCheck = viewModel::checkDatabaseIntegrity,
-            onAttemptSalvageExport = viewModel::attemptRescueExport,
-            onRestoreBackup = viewModel::restoreEncryptedBackup,
-        )
-        is VaultState.Corrupted -> CorruptedScreen(
-            canOpenReadOnly = current.canOpenReadOnly,
-            onResetVault = viewModel::resetVault,
-            onRunIntegrityCheck = viewModel::checkDatabaseIntegrity,
-            onAttemptSalvageExport = viewModel::attemptRescueExport,
-            onRestoreBackup = viewModel::restoreEncryptedBackup,
-        )
+        is VaultState.RecoveryRequired ->
+            RecoveryScreen(
+                reason = current.reason,
+                onResetVault = viewModel::resetVault,
+                onRunIntegrityCheck = viewModel::checkDatabaseIntegrity,
+                onAttemptSalvageExport = viewModel::attemptRescueExport,
+                onRestoreBackup = viewModel::restoreEncryptedBackup,
+            )
+        is VaultState.Corrupted ->
+            CorruptedScreen(
+                canOpenReadOnly = current.canOpenReadOnly,
+                onResetVault = viewModel::resetVault,
+                onRunIntegrityCheck = viewModel::checkDatabaseIntegrity,
+                onAttemptSalvageExport = viewModel::attemptRescueExport,
+                onRestoreBackup = viewModel::restoreEncryptedBackup,
+            )
     }
 }
 
@@ -464,7 +466,6 @@ private fun AppDialogsHost(viewModel: MainViewModel) {
         )
     }
 }
-
 
 @Composable
 private fun OnboardingScreen(createVault: () -> Unit) {

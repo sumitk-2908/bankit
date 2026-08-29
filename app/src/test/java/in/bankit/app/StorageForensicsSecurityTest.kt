@@ -24,42 +24,46 @@ class StorageForensicsSecurityTest {
         val sensitiveCanary = "CANARY_SECRET_ACCOUNT_998877"
         val sensitiveDescription = "CONFIDENTIAL_PAYROLL_TX_443322"
 
-        val payload = BackupPayload(
-            exportedAtEpochMillis = System.currentTimeMillis(),
-            schemaVersion = 5,
-            accounts = listOf(
-                Account(
-                    id = "acc_canary",
-                    name = sensitiveCanary,
-                    type = AccountType.CHECKING,
-                    category = AccountCategory.ASSET,
-                    currency = CurrencyCode.INR,
-                    openingBalance = Money(100000_00L, CurrencyCode.INR),
-                    currentBalance = Money(100000_00L, CurrencyCode.INR),
-                ),
-            ),
-            categories = listOf(
-                Category(
-                    id = "cat_1",
-                    name = "Income",
-                    type = CategoryType.INCOME,
-                    icon = "💰",
-                    colorHex = "#4CAF50",
-                ),
-            ),
-            transactions = listOf(
-                Transaction(
-                    id = "tx_canary",
-                    timestampEpochMillis = 1700000000000L,
-                    description = sensitiveDescription,
-                    amount = Money(50000_00L, CurrencyCode.INR),
-                    type = TransactionType.INCOME,
-                    status = TransactionStatus.COMPLETED,
-                    categoryId = "cat_1",
-                    notes = "SUPER_SECRET_PAYROLL_NOTE",
-                ),
-            ),
-        )
+        val payload =
+            BackupPayload(
+                exportedAtEpochMillis = System.currentTimeMillis(),
+                schemaVersion = 5,
+                accounts =
+                    listOf(
+                        Account(
+                            id = "acc_canary",
+                            name = sensitiveCanary,
+                            type = AccountType.CHECKING,
+                            category = AccountCategory.ASSET,
+                            currency = CurrencyCode.INR,
+                            openingBalance = Money(100000_00L, CurrencyCode.INR),
+                            currentBalance = Money(100000_00L, CurrencyCode.INR),
+                        ),
+                    ),
+                categories =
+                    listOf(
+                        Category(
+                            id = "cat_1",
+                            name = "Income",
+                            type = CategoryType.INCOME,
+                            icon = "💰",
+                            colorHex = "#4CAF50",
+                        ),
+                    ),
+                transactions =
+                    listOf(
+                        Transaction(
+                            id = "tx_canary",
+                            timestampEpochMillis = 1700000000000L,
+                            description = sensitiveDescription,
+                            amount = Money(50000_00L, CurrencyCode.INR),
+                            type = TransactionType.INCOME,
+                            status = TransactionStatus.COMPLETED,
+                            categoryId = "cat_1",
+                            notes = "SUPER_SECRET_PAYROLL_NOTE",
+                        ),
+                    ),
+            )
 
         val passphrase = "MasterPassphrase2026!"
         val encryptedEnvelope = backupCrypto.encrypt(payload, passphrase)

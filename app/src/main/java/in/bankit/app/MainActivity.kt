@@ -83,7 +83,19 @@ class MainActivity : FragmentActivity() {
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    android.util.Log.i("Bankit", "authenticateAndCreateVault succeeded")
                     viewModel.createVault()
+                }
+
+                override fun onAuthenticationError(
+                    errorCode: Int,
+                    errString: CharSequence,
+                ) {
+                    android.util.Log.e("Bankit", "authenticateAndCreateVault error: $errorCode - $errString")
+                }
+
+                override fun onAuthenticationFailed() {
+                    android.util.Log.e("Bankit", "authenticateAndCreateVault failed")
                 }
             },
         ).authenticate(promptInfo)
@@ -106,7 +118,19 @@ class MainActivity : FragmentActivity() {
             ContextCompat.getMainExecutor(this),
             object : BiometricPrompt.AuthenticationCallback() {
                 override fun onAuthenticationSucceeded(result: BiometricPrompt.AuthenticationResult) {
+                    android.util.Log.i("Bankit", "authenticateAndUnlock succeeded")
                     viewModel.unlock()
+                }
+
+                override fun onAuthenticationError(
+                    errorCode: Int,
+                    errString: CharSequence,
+                ) {
+                    android.util.Log.e("Bankit", "authenticateAndUnlock error: $errorCode - $errString")
+                }
+
+                override fun onAuthenticationFailed() {
+                    android.util.Log.e("Bankit", "authenticateAndUnlock failed")
                 }
             },
         ).authenticate(promptInfo)

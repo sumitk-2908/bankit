@@ -23,7 +23,14 @@ object TransactionFingerprinter {
     ): String {
         val dayBucket = timestampEpochMillis / DAY_MILLIS
         val cleanRef = referenceNumber?.filter { it.isLetterOrDigit() }?.lowercase().orEmpty()
-        val cleanDesc = description.lowercase().replace(Regex("[^a-z0-9]"), " ").trim().split("\\s+".toRegex()).take(4).joinToString(" ")
+        val cleanDesc =
+            description
+                .lowercase()
+                .replace(Regex("[^a-z0-9]"), " ")
+                .trim()
+                .split("\\s+".toRegex())
+                .take(4)
+                .joinToString(" ")
 
         val rawInput = "$accountId|$dayBucket|$amountMinor|$currencyCode|$type|$cleanRef|$cleanDesc"
         val md = MessageDigest.getInstance("SHA-256")
@@ -41,52 +48,56 @@ object DeduplicationEngine {
         existingTransactions: List<Transaction>,
         existingFingerprints: Set<String> = emptySet(),
     ): ImportCandidate {
-        val fingerprint = TransactionFingerprinter.computeFingerprint(
-            accountId = targetAccountId,
-            timestampEpochMillis = parsed.timestampEpochMillis,
-            amountMinor = parsed.amount.minorUnits,
-            currencyCode = parsed.amount.currency.value,
-            type = parsed.type.name,
-            referenceNumber = parsed.referenceNumber,
-            description = parsed.description,
-        )
+        val fingerprint =
+            TransactionFingerprinter.computeFingerprint(
+                accountId = targetAccountId,
+                timestampEpochMillis = parsed.timestampEpochMillis,
+                amountMinor = parsed.amount.minorUnits,
+                currencyCode = parsed.amount.currency.value,
+                type = parsed.type.name,
+                referenceNumber = parsed.referenceNumber,
+                description = parsed.description,
+            )
 
         // 1. Check if fingerprint was already ingested in existing sessions
         if (existingFingerprints.contains(fingerprint)) {
             return ImportCandidate(
                 parsedRecord = parsed,
                 fingerprint = fingerprint,
-                duplicateMatch = DuplicateMatchResult(
-                    status = DuplicateMatchStatus.STRONG_FINGERPRINT_MATCH,
-                    score = 0.99,
-                    reason = "Identical transaction fingerprint already exists in vault",
-                ),
+                duplicateMatch =
+                    DuplicateMatchResult(
+                        status = DuplicateMatchStatus.STRONG_FINGERPRINT_MATCH,
+                        score = 0.99,
+                        reason = "Identical transaction fingerprint already exists in vault",
+                    ),
                 isSelected = false,
             )
         }
 
         // 2. Check existing transactions for exact or fingerprint match
         for (tx in existingTransactions) {
-            val txFingerprint = TransactionFingerprinter.computeFingerprint(
-                accountId = targetAccountId,
-                timestampEpochMillis = tx.timestampEpochMillis,
-                amountMinor = tx.amount.minorUnits,
-                currencyCode = tx.amount.currency.value,
-                type = tx.type.name,
-                referenceNumber = null,
-                description = tx.description,
-            )
+            val txFingerprint =
+                TransactionFingerprinter.computeFingerprint(
+                    accountId = targetAccountId,
+                    timestampEpochMillis = tx.timestampEpochMillis,
+                    amountMinor = tx.amount.minorUnits,
+                    currencyCode = tx.amount.currency.value,
+                    type = tx.type.name,
+                    referenceNumber = null,
+                    description = tx.description,
+                )
 
             if (txFingerprint == fingerprint) {
                 return ImportCandidate(
                     parsedRecord = parsed,
                     fingerprint = fingerprint,
-                    duplicateMatch = DuplicateMatchResult(
-                        status = DuplicateMatchStatus.STRONG_FINGERPRINT_MATCH,
-                        matchedTransactionId = tx.id,
-                        score = 0.95,
-                        reason = "Matches existing transaction '${tx.description}' (Same date & amount)",
-                    ),
+                    duplicateMatch =
+                        DuplicateMatchResult(
+                            status = DuplicateMatchStatus.STRONG_FINGERPRINT_MATCH,
+                            matchedTransactionId = tx.id,
+                            score = 0.95,
+                            reason = "Matches existing transaction '${tx.description}' (Same date & amount)",
+                        ),
                     isSelected = false,
                 )
             }
@@ -100,12 +111,13 @@ object DeduplicationEngine {
                 return ImportCandidate(
                     parsedRecord = parsed,
                     fingerprint = fingerprint,
-                    duplicateMatch = DuplicateMatchResult(
-                        status = DuplicateMatchStatus.EXACT_MATCH,
-                        matchedTransactionId = tx.id,
-                        score = 1.0,
-                        reason = "Exact match on amount, description and date",
-                    ),
+                    duplicateMatch =
+                        DuplicateMatchResult(
+                            status = DuplicateMatchStatus.EXACT_MATCH,
+                            matchedTransactionId = tx.id,
+                            score = 1.0,
+                            reason = "Exact match on amount, description and date",
+                        ),
                     isSelected = false,
                 )
             }
@@ -130,12 +142,13 @@ object DeduplicationEngine {
             return ImportCandidate(
                 parsedRecord = parsed,
                 fingerprint = fingerprint,
-                duplicateMatch = DuplicateMatchResult(
-                    status = DuplicateMatchStatus.FUZZY_CANDIDATE,
-                    matchedTransactionId = bestFuzzyMatch.id,
-                    score = highestFuzzyScore,
-                    reason = "Possible match with '${bestFuzzyMatch.description}' (${(highestFuzzyScore * 100).toInt()}% similarity)",
-                ),
+                duplicateMatch =
+                    DuplicateMatchResult(
+                        status = DuplicateMatchStatus.FUZZY_CANDIDATE,
+                        matchedTransactionId = bestFuzzyMatch.id,
+                        score = highestFuzzyScore,
+                        reason = "Possible match with '${bestFuzzyMatch.description}' (${(highestFuzzyScore * 100).toInt()}% similarity)",
+                    ),
                 isSelected = false,
             )
         }
@@ -144,11 +157,12 @@ object DeduplicationEngine {
         return ImportCandidate(
             parsedRecord = parsed,
             fingerprint = fingerprint,
-            duplicateMatch = DuplicateMatchResult(
-                status = DuplicateMatchStatus.UNIQUE,
-                score = 0.0,
-                reason = "New unique transaction",
-            ),
+            duplicateMatch =
+                DuplicateMatchResult(
+                    status = DuplicateMatchStatus.UNIQUE,
+                    score = 0.0,
+                    reason = "New unique transaction",
+                ),
             isSelected = true,
         )
     }
@@ -156,7 +170,10 @@ object DeduplicationEngine {
     /**
      * Normalized Levenshtein similarity score between 0.0 and 1.0.
      */
-    fun calculateStringSimilarity(s1: String, s2: String): Double {
+    fun calculateStringSimilarity(
+        s1: String,
+        s2: String,
+    ): Double {
         val str1 = s1.lowercase().trim()
         val str2 = s2.lowercase().trim()
         if (str1 == str2) return 1.0
@@ -167,7 +184,10 @@ object DeduplicationEngine {
         return 1.0 - (distance.toDouble() / maxLen.toDouble())
     }
 
-    private fun levenshteinDistance(s1: String, s2: String): Int {
+    private fun levenshteinDistance(
+        s1: String,
+        s2: String,
+    ): Int {
         val dp = Array(s1.length + 1) { IntArray(s2.length + 1) }
 
         for (i in 0..s1.length) dp[i][0] = i
@@ -176,11 +196,12 @@ object DeduplicationEngine {
         for (i in 1..s1.length) {
             for (j in 1..s2.length) {
                 val cost = if (s1[i - 1] == s2[j - 1]) 0 else 1
-                dp[i][j] = minOf(
-                    dp[i - 1][j] + 1,      // deletion
-                    dp[i][j - 1] + 1,      // insertion
-                    dp[i - 1][j - 1] + cost // substitution
-                )
+                dp[i][j] =
+                    minOf(
+                        dp[i - 1][j] + 1, // deletion
+                        dp[i][j - 1] + 1, // insertion
+                        dp[i - 1][j - 1] + cost, // substitution
+                    )
             }
         }
 

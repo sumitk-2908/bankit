@@ -26,7 +26,6 @@ import `in`.bankit.core.money.FinanceEngine
 import `in`.bankit.core.money.MoneyFormatter
 import java.text.SimpleDateFormat
 import java.util.Calendar
-import java.util.Date
 import java.util.Locale
 import kotlin.math.abs
 import kotlin.math.max
@@ -35,21 +34,21 @@ import kotlin.math.roundToInt
 import kotlin.math.roundToLong
 
 object FinancialAnalyticsEngine {
-
     fun computeMonthlyTrends(
         transactions: List<Transaction>,
         monthsBack: Int = 6,
         currency: CurrencyCode = CurrencyCode.INR,
         nowEpochMillis: Long = System.currentTimeMillis(),
     ): List<MonthlyTrend> {
-        val calendar = Calendar.getInstance().apply {
-            timeInMillis = nowEpochMillis
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
+        val calendar =
+            Calendar.getInstance().apply {
+                timeInMillis = nowEpochMillis
+                set(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
 
         val trends = mutableListOf<MonthlyTrend>()
         val monthFormat = SimpleDateFormat("yyyy-MM", Locale.US)
@@ -100,11 +99,12 @@ object FinancialAnalyticsEngine {
             }
 
             val netSavings = income - expense
-            val savingsRate = if (income.minorUnits > 0 && netSavings.minorUnits > 0) {
-                (netSavings.minorUnits.toDouble() / income.minorUnits.toDouble()) * 100.0
-            } else {
-                0.0
-            }
+            val savingsRate =
+                if (income.minorUnits > 0 && netSavings.minorUnits > 0) {
+                    (netSavings.minorUnits.toDouble() / income.minorUnits.toDouble()) * 100.0
+                } else {
+                    0.0
+                }
 
             trends.add(
                 MonthlyTrend(
@@ -118,7 +118,7 @@ object FinancialAnalyticsEngine {
                     topCategories = catSpending,
                     topMerchants = merchSpending,
                     transactionCount = txCount,
-                )
+                ),
             )
 
             calendar.add(Calendar.MONTH, -1)
@@ -133,35 +133,43 @@ object FinancialAnalyticsEngine {
         categories: List<Category> = emptyList(),
         currency: CurrencyCode = CurrencyCode.INR,
     ): MonthComparison {
-        val currentSummary = FinanceEngine.computeSummary(
-            accounts = emptyList(),
-            transactions = currentTxs,
-            periodStartEpochMillis = 0,
-            periodEndEpochMillis = Long.MAX_VALUE,
-            currency = currency,
-        )
+        val currentSummary =
+            FinanceEngine.computeSummary(
+                accounts = emptyList(),
+                transactions = currentTxs,
+                periodStartEpochMillis = 0,
+                periodEndEpochMillis = Long.MAX_VALUE,
+                currency = currency,
+            )
 
-        val previousSummary = FinanceEngine.computeSummary(
-            accounts = emptyList(),
-            transactions = previousTxs,
-            periodStartEpochMillis = 0,
-            periodEndEpochMillis = Long.MAX_VALUE,
-            currency = currency,
-        )
+        val previousSummary =
+            FinanceEngine.computeSummary(
+                accounts = emptyList(),
+                transactions = previousTxs,
+                periodStartEpochMillis = 0,
+                periodEndEpochMillis = Long.MAX_VALUE,
+                currency = currency,
+            )
 
-        val expenseDelta = if (previousSummary.monthlySpending.minorUnits > 0) {
-            ((currentSummary.monthlySpending.minorUnits - previousSummary.monthlySpending.minorUnits).toDouble() /
-                previousSummary.monthlySpending.minorUnits.toDouble()) * 100.0
-        } else {
-            0.0
-        }
+        val expenseDelta =
+            if (previousSummary.monthlySpending.minorUnits > 0) {
+                (
+                    (currentSummary.monthlySpending.minorUnits - previousSummary.monthlySpending.minorUnits).toDouble() /
+                        previousSummary.monthlySpending.minorUnits.toDouble()
+                ) * 100.0
+            } else {
+                0.0
+            }
 
-        val incomeDelta = if (previousSummary.monthlyIncome.minorUnits > 0) {
-            ((currentSummary.monthlyIncome.minorUnits - previousSummary.monthlyIncome.minorUnits).toDouble() /
-                previousSummary.monthlyIncome.minorUnits.toDouble()) * 100.0
-        } else {
-            0.0
-        }
+        val incomeDelta =
+            if (previousSummary.monthlyIncome.minorUnits > 0) {
+                (
+                    (currentSummary.monthlyIncome.minorUnits - previousSummary.monthlyIncome.minorUnits).toDouble() /
+                        previousSummary.monthlyIncome.minorUnits.toDouble()
+                ) * 100.0
+            } else {
+                0.0
+            }
 
         // Find top increased category
         val currentCatSpend = FinanceEngine.computeCategorySpending(currentTxs, 0, Long.MAX_VALUE, currency)
@@ -212,19 +220,21 @@ object FinancialAnalyticsEngine {
         val dayOfMonth = calendar.get(Calendar.DAY_OF_MONTH)
         val percentDaysElapsed = (dayOfMonth.toDouble() / daysInMonth.toDouble()) * 100.0
 
-        val calendarStart = Calendar.getInstance().apply {
-            timeInMillis = currentEpochMillis
-            set(Calendar.DAY_OF_MONTH, 1)
-            set(Calendar.HOUR_OF_DAY, 0)
-            set(Calendar.MINUTE, 0)
-            set(Calendar.SECOND, 0)
-            set(Calendar.MILLISECOND, 0)
-        }
+        val calendarStart =
+            Calendar.getInstance().apply {
+                timeInMillis = currentEpochMillis
+                set(Calendar.DAY_OF_MONTH, 1)
+                set(Calendar.HOUR_OF_DAY, 0)
+                set(Calendar.MINUTE, 0)
+                set(Calendar.SECOND, 0)
+                set(Calendar.MILLISECOND, 0)
+            }
         val monthStartMillis = calendarStart.timeInMillis
 
-        val calendarEnd = (calendarStart.clone() as Calendar).apply {
-            add(Calendar.MONTH, 1)
-        }
+        val calendarEnd =
+            (calendarStart.clone() as Calendar).apply {
+                add(Calendar.MONTH, 1)
+            }
         val monthEndMillis = calendarEnd.timeInMillis - 1
 
         return budgets.map { budget ->
@@ -236,11 +246,12 @@ object FinancialAnalyticsEngine {
             val limit = budget.amount
             val currency = limit.currency
 
-            val burnRatePerDay = if (dayOfMonth > 0) {
-                Money((spent.minorUnits / dayOfMonth.toDouble()).roundToLong(), currency)
-            } else {
-                Money.zero(currency)
-            }
+            val burnRatePerDay =
+                if (dayOfMonth > 0) {
+                    Money((spent.minorUnits / dayOfMonth.toDouble()).roundToLong(), currency)
+                } else {
+                    Money.zero(currency)
+                }
 
             val projectedSpendMinor = (burnRatePerDay.minorUnits * daysInMonth).toLong()
             val projectedSpend = Money(projectedSpendMinor, currency)
@@ -251,12 +262,13 @@ object FinancialAnalyticsEngine {
 
             val isPacingAhead = progress.percentUsed > percentDaysElapsed
 
-            val overspendDay: Int? = if (burnRatePerDay.minorUnits > 0 && projectedSpendMinor > limit.minorUnits) {
-                val day = (limit.minorUnits.toDouble() / burnRatePerDay.minorUnits.toDouble()).roundToInt()
-                min(daysInMonth, max(1, day))
-            } else {
-                null
-            }
+            val overspendDay: Int? =
+                if (burnRatePerDay.minorUnits > 0 && projectedSpendMinor > limit.minorUnits) {
+                    val day = (limit.minorUnits.toDouble() / burnRatePerDay.minorUnits.toDouble()).roundToInt()
+                    min(daysInMonth, max(1, day))
+                } else {
+                    null
+                }
 
             BudgetPacing(
                 budgetId = budget.id,
@@ -289,7 +301,11 @@ object FinancialAnalyticsEngine {
             if (tx.amount.currency != currency) continue
             if (reversedIds.contains(tx.id)) continue
 
-            val key = tx.merchantId ?: tx.description.trim().lowercase().take(25)
+            val key =
+                tx.merchantId ?: tx.description
+                    .trim()
+                    .lowercase()
+                    .take(25)
             merchantTxs.getOrPut(key) { mutableListOf() }.add(tx)
         }
 
@@ -312,7 +328,7 @@ object FinancialAnalyticsEngine {
                     transactionCount = txs.size,
                     averageTicketSize = avgMoney,
                     lastTransactionEpochMillis = lastTx?.timestampEpochMillis ?: 0L,
-                )
+                ),
             )
         }
 
@@ -346,7 +362,7 @@ object FinancialAnalyticsEngine {
                         categoryId = series.categoryId,
                         accountId = series.accountId,
                         isOverdue = isOverdue,
-                    )
+                    ),
                 )
             }
         }
@@ -371,7 +387,7 @@ object FinancialAnalyticsEngine {
                             categoryId = sub.categoryId,
                             accountId = sub.accountId,
                             isOverdue = isOverdue,
-                        )
+                        ),
                     )
                 }
             }
@@ -393,10 +409,11 @@ object FinancialAnalyticsEngine {
         val insights = mutableListOf<FinancialInsight>()
 
         // 1. Unusual Spend Anomaly Signals
-        val unusualInsights = UnusualSpendDetector.detectUnusualSpend(
-            transactions = transactions,
-            categories = categories,
-        )
+        val unusualInsights =
+            UnusualSpendDetector.detectUnusualSpend(
+                transactions = transactions,
+                categories = categories,
+            )
         insights.addAll(unusualInsights)
 
         // 2. Detected Recurring & Subscription Candidates
@@ -408,21 +425,32 @@ object FinancialAnalyticsEngine {
                     id = "insight_rec_cand_" + candidate.name.lowercase().replace(" ", "_"),
                     type = InsightType.RECURRING_CANDIDATE,
                     title = "Recurring expense detected: ${candidate.name}",
-                    message = "We noticed ${candidate.occurrenceCount} regular payments of ~$formattedAmt every ${candidate.intervalDays} days.",
-                    explanation = "Detected interval cadence of ${candidate.cadence.name.lowercase()} with high amount stability (${(candidate.confidenceScore * 100).toInt()}% confidence).",
-                    basis = InsightBasis(
-                        metricName = "Cadence Interval Regularity",
-                        formulaDescription = "Interval median: ${candidate.intervalDays} days, Occurrences: ${candidate.occurrenceCount}, Confidence: ${String.format(Locale.US, "%.2f", candidate.confidenceScore)}",
-                        sampleSize = candidate.occurrenceCount,
-                        baselineValue = "$formattedAmt / ${candidate.intervalDays}d",
-                        currentValue = candidate.name,
-                        deviationMultiplier = 1.0,
-                    ),
+                    message =
+                        "We noticed ${candidate.occurrenceCount} regular payments of ~$formattedAmt every " +
+                            "${candidate.intervalDays} days.",
+                    explanation =
+                        "Detected interval cadence of ${candidate.cadence.name.lowercase()} with high amount stability " +
+                            "(${(candidate.confidenceScore * 100).toInt()}% confidence).",
+                    basis =
+                        InsightBasis(
+                            metricName = "Cadence Interval Regularity",
+                            formulaDescription =
+                                "Interval median: ${candidate.intervalDays} days, Occurrences: " +
+                                    "${candidate.occurrenceCount}, Confidence: ${String.format(
+                                        Locale.US,
+                                        "%.2f",
+                                        candidate.confidenceScore,
+                                    )}",
+                            sampleSize = candidate.occurrenceCount,
+                            baselineValue = "$formattedAmt / ${candidate.intervalDays}d",
+                            currentValue = candidate.name,
+                            deviationMultiplier = 1.0,
+                        ),
                     severity = InsightSeverity.INFO,
                     confidenceScore = candidate.confidenceScore,
                     targetEntityId = candidate.id,
                     actionLabel = "Confirm Recurring",
-                )
+                ),
             )
         }
 
@@ -437,21 +465,35 @@ object FinancialAnalyticsEngine {
                         id = "insight_budget_pacing_" + pacing.budgetId,
                         type = InsightType.BUDGET_PACING_RISK,
                         title = "Budget pacing alert: ${pacing.budgetName}",
-                        message = "At your current spend of $formattedBurn/day, you will exceed your $formattedLimit budget around day ${pacing.projectedOverspendDayOfMonth} of the month.",
-                        explanation = "You have used ${String.format(Locale.US, "%.0f", pacing.percentBudgetUsed)}% of your budget while only ${String.format(Locale.US, "%.0f", pacing.percentDaysElapsed)}% of the month has passed.",
-                        basis = InsightBasis(
-                            metricName = "Budget Burn Rate Projection",
-                            formulaDescription = "Burn Rate: $formattedBurn/day * ${pacing.periodDaysTotal} days = ${MoneyFormatter.format(pacing.projectedMonthEndSpend)} projected spend vs $formattedLimit limit.",
-                            sampleSize = pacing.periodDaysElapsed,
-                            baselineValue = formattedLimit,
-                            currentValue = MoneyFormatter.format(pacing.spentAmount),
-                            deviationMultiplier = pacing.projectedMonthEndSpend.minorUnits.toDouble() / pacing.budgetLimit.minorUnits.toDouble(),
-                        ),
+                        message =
+                            "At your current spend of $formattedBurn/day, you will exceed your $formattedLimit budget " +
+                                "around day ${pacing.projectedOverspendDayOfMonth} of the month.",
+                        explanation = "You have used ${String.format(
+                            Locale.US,
+                            "%.0f",
+                            pacing.percentBudgetUsed,
+                        )}% of your budget while only ${String.format(
+                            Locale.US,
+                            "%.0f",
+                            pacing.percentDaysElapsed,
+                        )}% of the month has passed.",
+                        basis =
+                            InsightBasis(
+                                metricName = "Budget Burn Rate Projection",
+                                formulaDescription =
+                                    "Burn Rate: $formattedBurn/day * ${pacing.periodDaysTotal} days = " +
+                                        "${MoneyFormatter.format(pacing.projectedMonthEndSpend)} projected spend vs $formattedLimit limit.",
+                                sampleSize = pacing.periodDaysElapsed,
+                                baselineValue = formattedLimit,
+                                currentValue = MoneyFormatter.format(pacing.spentAmount),
+                                deviationMultiplier =
+                                    pacing.projectedMonthEndSpend.minorUnits.toDouble() / pacing.budgetLimit.minorUnits.toDouble(),
+                            ),
                         severity = InsightSeverity.WARNING,
                         confidenceScore = 0.90,
                         targetEntityId = pacing.budgetId,
                         actionLabel = "View Budget",
-                    )
+                    ),
                 )
             }
         }
@@ -463,32 +505,44 @@ object FinancialAnalyticsEngine {
             val prev = trends[0]
 
             if (prev.totalExpense.minorUnits > 0) {
-                val expenseChange = ((curr.totalExpense.minorUnits - prev.totalExpense.minorUnits).toDouble() / prev.totalExpense.minorUnits.toDouble()) * 100.0
+                val expenseChange =
+                    ((curr.totalExpense.minorUnits - prev.totalExpense.minorUnits).toDouble() / prev.totalExpense.minorUnits.toDouble()) *
+                        100.0
                 if (expenseChange <= -15.0 && curr.totalExpense.minorUnits > 0) {
                     insights.add(
                         FinancialInsight(
                             id = "insight_spend_reduction_" + curr.yearMonthKey,
                             type = InsightType.MONTHLY_COMPARISON,
                             title = "Spending decreased by ${String.format(Locale.US, "%.0f", abs(expenseChange))}%",
-                            message = "Great progress! Your spending this month (${MoneyFormatter.format(curr.totalExpense)}) is down compared to last month (${MoneyFormatter.format(prev.totalExpense)}).",
-                            explanation = "Month-over-month spending dropped by ${MoneyFormatter.format(prev.totalExpense - curr.totalExpense)}.",
-                            basis = InsightBasis(
-                                metricName = "Month-over-Month Expense Comparison",
-                                formulaDescription = "Current: ${MoneyFormatter.format(curr.totalExpense)}, Previous: ${MoneyFormatter.format(prev.totalExpense)}, Delta: ${String.format(Locale.US, "%.1f", expenseChange)}%",
-                                sampleSize = curr.transactionCount + prev.transactionCount,
-                                baselineValue = MoneyFormatter.format(prev.totalExpense),
-                                currentValue = MoneyFormatter.format(curr.totalExpense),
-                                deviationMultiplier = expenseChange / 100.0,
-                            ),
+                            message = "Great progress! Your spending this month (${MoneyFormatter.format(
+                                curr.totalExpense,
+                            )}) is down compared to last month (${MoneyFormatter.format(prev.totalExpense)}).",
+                            explanation = "Month-over-month spending dropped by ${MoneyFormatter.format(
+                                prev.totalExpense - curr.totalExpense,
+                            )}.",
+                            basis =
+                                InsightBasis(
+                                    metricName = "Month-over-Month Expense Comparison",
+                                    formulaDescription = "Current: ${MoneyFormatter.format(
+                                        curr.totalExpense,
+                                    )}, Previous: ${MoneyFormatter.format(
+                                        prev.totalExpense,
+                                    )}, Delta: ${String.format(Locale.US, "%.1f", expenseChange)}%",
+                                    sampleSize = curr.transactionCount + prev.transactionCount,
+                                    baselineValue = MoneyFormatter.format(prev.totalExpense),
+                                    currentValue = MoneyFormatter.format(curr.totalExpense),
+                                    deviationMultiplier = expenseChange / 100.0,
+                                ),
                             severity = InsightSeverity.POSITIVE,
                             confidenceScore = 0.95,
-                        )
+                        ),
                     )
                 }
             }
         }
 
-        return insights.filter { !dismissedInsightIds.contains(it.id) }
+        return insights
+            .filter { !dismissedInsightIds.contains(it.id) }
             .sortedWith(compareByDescending<FinancialInsight> { it.severity.ordinal }.thenByDescending { it.confidenceScore })
     }
 

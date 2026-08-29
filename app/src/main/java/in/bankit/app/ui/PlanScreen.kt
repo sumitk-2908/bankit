@@ -54,25 +54,25 @@ import java.util.Locale
 @Composable
 fun PlanScreen(
     budgetProgresses: List<BudgetProgress>,
-    budgetPacings: List<BudgetPacing> = emptyList(),
     goalProgresses: List<GoalProgress>,
-    subscriptions: List<Subscription> = emptyList(),
-    candidateSubscriptions: List<Subscription> = emptyList(),
-    recurringSeries: List<RecurringSeries> = emptyList(),
-    candidateRecurringSeries: List<RecurringSeries> = emptyList(),
     categories: List<Category>,
     isMasked: Boolean,
     onAddBudgetClick: () -> Unit,
     onAddGoalClick: () -> Unit,
+    onDeleteBudget: (String) -> Unit,
+    onDeleteGoal: (String) -> Unit,
+    modifier: Modifier = Modifier,
+    budgetPacings: List<BudgetPacing> = emptyList(),
+    subscriptions: List<Subscription> = emptyList(),
+    candidateSubscriptions: List<Subscription> = emptyList(),
+    recurringSeries: List<RecurringSeries> = emptyList(),
+    candidateRecurringSeries: List<RecurringSeries> = emptyList(),
     onAddSubscriptionClick: () -> Unit = {},
     onConfirmSubscription: (Subscription) -> Unit = {},
     onDeleteSubscription: (String) -> Unit = {},
     onConfirmRecurring: (RecurringSeries) -> Unit = {},
     onDismissRecurring: (RecurringSeries) -> Unit = {},
     onDeleteRecurring: (String) -> Unit = {},
-    onDeleteBudget: (String) -> Unit,
-    onDeleteGoal: (String) -> Unit,
-    modifier: Modifier = Modifier,
 ) {
     var selectedTabIndex by remember { mutableIntStateOf(0) }
     val tabs = listOf("Budgets", "Goals", "Subscriptions & Bills")
@@ -369,14 +369,15 @@ private fun SubscriptionsTabContent(
     onDismissRecurring: (RecurringSeries) -> Unit,
     onDeleteRecurring: (String) -> Unit,
 ) {
-    val totalMonthlyMinor = subscriptions.sumOf {
-        when (it.billingCycle) {
-            `in`.bankit.core.model.SubscriptionBillingCycle.WEEKLY -> it.amount.minorUnits * 4
-            `in`.bankit.core.model.SubscriptionBillingCycle.MONTHLY -> it.amount.minorUnits
-            `in`.bankit.core.model.SubscriptionBillingCycle.QUARTERLY -> it.amount.minorUnits / 3
-            `in`.bankit.core.model.SubscriptionBillingCycle.YEARLY -> it.amount.minorUnits / 12
+    val totalMonthlyMinor =
+        subscriptions.sumOf {
+            when (it.billingCycle) {
+                `in`.bankit.core.model.SubscriptionBillingCycle.WEEKLY -> it.amount.minorUnits * 4
+                `in`.bankit.core.model.SubscriptionBillingCycle.MONTHLY -> it.amount.minorUnits
+                `in`.bankit.core.model.SubscriptionBillingCycle.QUARTERLY -> it.amount.minorUnits / 3
+                `in`.bankit.core.model.SubscriptionBillingCycle.YEARLY -> it.amount.minorUnits / 12
+            }
         }
-    }
     val totalMonthly = Money(totalMonthlyMinor, CurrencyCode.INR)
 
     LazyColumn(
@@ -409,7 +410,11 @@ private fun SubscriptionsTabContent(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.primaryContainer),
             ) {
                 Column(modifier = Modifier.padding(18.dp)) {
-                    Text("Total Monthly Commitment", style = MaterialTheme.typography.labelMedium, color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f))
+                    Text(
+                        "Total Monthly Commitment",
+                        style = MaterialTheme.typography.labelMedium,
+                        color = MaterialTheme.colorScheme.onPrimaryContainer.copy(alpha = 0.7f),
+                    )
                     Spacer(Modifier.height(4.dp))
                     CurrencyText(
                         money = totalMonthly,
@@ -442,9 +447,10 @@ private fun SubscriptionsTabContent(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -456,7 +462,8 @@ private fun SubscriptionsTabContent(
                                 style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                             )
                             Text(
-                                "Cadence: ${candidate.billingCycle.name.lowercase()} • ${(candidate.confidenceScore * 100).toInt()}% confidence",
+                                "Cadence: ${candidate.billingCycle.name.lowercase()} • " +
+                                    "${(candidate.confidenceScore * 100).toInt()}% confidence",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = MaterialTheme.colorScheme.primary,
                             )
@@ -477,9 +484,10 @@ private fun SubscriptionsTabContent(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surfaceVariant),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {
@@ -550,9 +558,10 @@ private fun SubscriptionsTabContent(
                     colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
                 ) {
                     Row(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(16.dp),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(16.dp),
                         horizontalArrangement = Arrangement.SpaceBetween,
                         verticalAlignment = Alignment.CenterVertically,
                     ) {

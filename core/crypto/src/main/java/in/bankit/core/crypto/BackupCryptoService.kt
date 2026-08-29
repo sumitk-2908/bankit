@@ -14,10 +14,11 @@ import javax.crypto.spec.PBEKeySpec
 import javax.crypto.spec.SecretKeySpec
 
 class BackupCryptoService {
-    private val json: Json = Json {
-        encodeDefaults = true
-        ignoreUnknownKeys = true
-    }
+    private val json: Json =
+        Json {
+            encodeDefaults = true
+            ignoreUnknownKeys = true
+        }
     private val secureRandom = SecureRandom()
     private val b64Encoder = Base64.getEncoder()
     private val b64Decoder = Base64.getDecoder()
@@ -121,19 +122,22 @@ class BackupCryptoService {
     fun verifyBackupEnvelope(
         envelopeJson: String,
         passphrase: CharSequence,
-    ): Result<RecoveryDrillResult> = runCatching {
-        val payload = decrypt(envelopeJson, passphrase)
-        RecoveryDrillResult(
-            isSuccessful = true,
-            accountCount = payload.accounts.size,
-            transactionCount = payload.transactions.size,
-            budgetCount = payload.budgets.size,
-            goalCount = payload.goals.size,
-            schemaVersion = payload.schemaVersion,
-            exportedAtEpochMillis = payload.exportedAtEpochMillis,
-            message = "Recovery drill verified successfully: ${payload.accounts.size} accounts, ${payload.transactions.size} transactions found.",
-        )
-    }
+    ): Result<RecoveryDrillResult> =
+        runCatching {
+            val payload = decrypt(envelopeJson, passphrase)
+            RecoveryDrillResult(
+                isSuccessful = true,
+                accountCount = payload.accounts.size,
+                transactionCount = payload.transactions.size,
+                budgetCount = payload.budgets.size,
+                goalCount = payload.goals.size,
+                schemaVersion = payload.schemaVersion,
+                exportedAtEpochMillis = payload.exportedAtEpochMillis,
+                message =
+                    "Recovery drill verified successfully: ${payload.accounts.size} accounts, " +
+                        "${payload.transactions.size} transactions found.",
+            )
+        }
 
     private fun deriveKey(
         passphrase: CharSequence,

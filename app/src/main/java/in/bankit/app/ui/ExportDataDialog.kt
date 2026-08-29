@@ -3,7 +3,6 @@ package `in`.bankit.app.ui
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -26,7 +25,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -57,17 +55,19 @@ fun ExportDataDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Card(
                     modifier = Modifier.fillMaxWidth(),
                     shape = RoundedCornerShape(12.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
-                    ),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor = MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.3f),
+                        ),
                 ) {
                     Column(modifier = Modifier.padding(12.dp), verticalArrangement = Arrangement.spacedBy(4.dp)) {
                         Text(
@@ -77,7 +77,8 @@ fun ExportDataDialog(
                             style = MaterialTheme.typography.bodyMedium,
                         )
                         Text(
-                            "This export will NOT be encrypted with your vault password. Any app or file manager will be able to read these financial records.",
+                            "This export will NOT be encrypted with your vault password. Any app or file manager " +
+                                "will be able to read these financial records.",
                             style = MaterialTheme.typography.bodySmall,
                         )
                     }
@@ -135,10 +136,11 @@ fun ExportDataDialog(
                         scope.launch {
                             isGenerating = true
                             try {
-                                exportedContent = when (selectedFormat) {
-                                    ExportFormat.CSV_SANITIZED -> onGenerateCsv()
-                                    ExportFormat.JSON_PLAINTEXT -> onGenerateJson()
-                                }
+                                exportedContent =
+                                    when (selectedFormat) {
+                                        ExportFormat.CSV_SANITIZED -> onGenerateCsv()
+                                        ExportFormat.JSON_PLAINTEXT -> onGenerateJson()
+                                    }
                             } finally {
                                 isGenerating = false
                             }

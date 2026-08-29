@@ -5,20 +5,34 @@ import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
 import `in`.bankit.app.notification.BankitNotificationListenerService
 import `in`.bankit.core.crypto.BackupCryptoService
+import `in`.bankit.core.crypto.E2EESyncEngine
+import `in`.bankit.core.crypto.SecurityEnvironmentDetector
+import `in`.bankit.core.crypto.SyncCryptoService
 import `in`.bankit.core.database.AndroidVaultGateway
 import `in`.bankit.core.database.FinanceRepository
+import `in`.bankit.core.model.AaFetchRequest
+import `in`.bankit.core.model.AaFetchResponse
 import `in`.bankit.core.model.Account
 import `in`.bankit.core.model.AccountCategory
 import `in`.bankit.core.model.AccountType
+import `in`.bankit.core.model.BackupFreshness
+import `in`.bankit.core.model.BackupFreshnessStatus
 import `in`.bankit.core.model.BalanceSnapshot
 import `in`.bankit.core.model.Budget
+import `in`.bankit.core.model.BudgetPacing
 import `in`.bankit.core.model.BudgetPeriod
 import `in`.bankit.core.model.BudgetProgress
+import `in`.bankit.core.model.Cadence
 import `in`.bankit.core.model.Category
+import `in`.bankit.core.model.ConflictResolutionChoice
+import `in`.bankit.core.model.ConsentArtifact
 import `in`.bankit.core.model.CsvColumnMapping
 import `in`.bankit.core.model.CurrencyCode
+import `in`.bankit.core.model.DatabaseIntegrityReport
+import `in`.bankit.core.model.DeviceTrustState
 import `in`.bankit.core.model.DuplicateMatchStatus
 import `in`.bankit.core.model.FinanceSummary
+import `in`.bankit.core.model.FinancialInsight
 import `in`.bankit.core.model.Goal
 import `in`.bankit.core.model.GoalProgress
 import `in`.bankit.core.model.GoalStatus
@@ -30,11 +44,25 @@ import `in`.bankit.core.model.ImportSessionStatus
 import `in`.bankit.core.model.ImportSourceType
 import `in`.bankit.core.model.LegDirection
 import `in`.bankit.core.model.Merchant
+import `in`.bankit.core.model.MerchantFrequency
 import `in`.bankit.core.model.Money
+import `in`.bankit.core.model.MonthComparison
+import `in`.bankit.core.model.MonthlyTrend
 import `in`.bankit.core.model.ParsedRecord
+import `in`.bankit.core.model.PrivacySettings
 import `in`.bankit.core.model.RawRecord
-import `in`.bankit.core.model.ReconciliationSummary
+import `in`.bankit.core.model.RecoveryDrillResult
+import `in`.bankit.core.model.RecurringSeries
+import `in`.bankit.core.model.RecurringStatus
+import `in`.bankit.core.model.RescuePayload
 import `in`.bankit.core.model.Rule
+import `in`.bankit.core.model.SecurityStatus
+import `in`.bankit.core.model.Subscription
+import `in`.bankit.core.model.SubscriptionBillingCycle
+import `in`.bankit.core.model.SubscriptionStatus
+import `in`.bankit.core.model.SyncConflict
+import `in`.bankit.core.model.SyncDevice
+import `in`.bankit.core.model.SyncSessionReport
 import `in`.bankit.core.model.Transaction
 import `in`.bankit.core.model.TransactionLeg
 import `in`.bankit.core.model.TransactionLink
@@ -42,50 +70,17 @@ import `in`.bankit.core.model.TransactionLinkType
 import `in`.bankit.core.model.TransactionSplit
 import `in`.bankit.core.model.TransactionStatus
 import `in`.bankit.core.model.TransactionType
+import `in`.bankit.core.model.UpcomingPayment
 import `in`.bankit.core.money.FinanceEngine
+import `in`.bankit.core.money.analytics.FinancialAnalyticsEngine
+import `in`.bankit.core.money.analytics.RecurringDetector
 import `in`.bankit.core.money.ingestion.BankitCsvParser
 import `in`.bankit.core.money.ingestion.CsvAdapterRegistry
 import `in`.bankit.core.money.ingestion.DeduplicationEngine
 import `in`.bankit.core.money.ingestion.NotificationFinanceParser
 import `in`.bankit.core.money.ingestion.RuleEngine
-import `in`.bankit.core.crypto.SecurityEnvironmentDetector
-import `in`.bankit.core.model.AutoLockTimeout
-import `in`.bankit.core.model.BackupFreshness
-import `in`.bankit.core.model.BackupFreshnessStatus
-import `in`.bankit.core.model.DatabaseIntegrityReport
-import `in`.bankit.core.model.PrivacySettings
-import `in`.bankit.core.model.RecoveryDrillResult
-import `in`.bankit.core.model.RescuePayload
-import `in`.bankit.core.model.SecurityStatus
-import `in`.bankit.core.model.BudgetPacing
-import `in`.bankit.core.model.Cadence
-import `in`.bankit.core.model.FinancialInsight
-import `in`.bankit.core.model.MerchantFrequency
-import `in`.bankit.core.model.MonthComparison
-import `in`.bankit.core.model.MonthlyTrend
-import `in`.bankit.core.model.RecurringSeries
-import `in`.bankit.core.model.RecurringStatus
-import `in`.bankit.core.model.Subscription
-import `in`.bankit.core.model.SubscriptionBillingCycle
-import `in`.bankit.core.model.SubscriptionStatus
-import `in`.bankit.core.model.UpcomingPayment
-import `in`.bankit.core.money.analytics.FinancialAnalyticsEngine
-import `in`.bankit.core.money.analytics.RecurringDetector
-import `in`.bankit.core.money.analytics.UnusualSpendDetector
-import `in`.bankit.core.model.ConsentArtifact
-import `in`.bankit.core.model.ConsentStatus
-import `in`.bankit.core.model.AaFetchRequest
-import `in`.bankit.core.model.AaFetchResponse
-import `in`.bankit.core.model.SyncDevice
-import `in`.bankit.core.model.DeviceTrustState
-import `in`.bankit.core.model.SyncConflict
-import `in`.bankit.core.model.ConflictResolutionChoice
-import `in`.bankit.core.model.SyncSessionReport
-import `in`.bankit.core.money.integration.AccountAggregatorAdapter
-import `in`.bankit.core.money.integration.SandboxAccountAggregatorAdapter
 import `in`.bankit.core.money.integration.AaConsentRequest
-import `in`.bankit.core.crypto.E2EESyncEngine
-import `in`.bankit.core.crypto.SyncCryptoService
+import `in`.bankit.core.money.integration.SandboxAccountAggregatorAdapter
 import `in`.bankit.domain.vault.VaultController
 import `in`.bankit.domain.vault.VaultState
 import kotlinx.coroutines.ExperimentalCoroutinesApi
@@ -94,6 +89,7 @@ import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.combine
+import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flatMapLatest
 import kotlinx.coroutines.flow.flowOf
 import kotlinx.coroutines.flow.map
@@ -139,13 +135,14 @@ class MainViewModel(
     val databaseIntegrity: StateFlow<DatabaseIntegrityReport?> = _databaseIntegrity.asStateFlow()
 
     val backupFreshness: StateFlow<BackupFreshness> =
-        _lastBackupEpochMillis.map { lastBackup ->
-            computeBackupFreshness(lastBackup)
-        }.stateIn(
-            viewModelScope,
-            SharingStarted.WhileSubscribed(5000),
-            computeBackupFreshness(null),
-        )
+        _lastBackupEpochMillis
+            .map { lastBackup ->
+                computeBackupFreshness(lastBackup)
+            }.stateIn(
+                viewModelScope,
+                SharingStarted.WhileSubscribed(5000),
+                computeBackupFreshness(null),
+            )
 
     val securityStatus: StateFlow<SecurityStatus> =
         combine(
@@ -421,24 +418,27 @@ class MainViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val monthlyTrends: StateFlow<List<MonthlyTrend>> =
-        allTransactions.map { txs: List<Transaction> ->
-            FinancialAnalyticsEngine.computeMonthlyTrends(txs, monthsBack = 6)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        allTransactions
+            .map { txs: List<Transaction> ->
+                FinancialAnalyticsEngine.computeMonthlyTrends(txs, monthsBack = 6)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val monthComparison: StateFlow<MonthComparison?> =
         combine(allTransactions, categories) { txs, cats ->
-            val calendar = Calendar.getInstance().apply {
-                set(Calendar.DAY_OF_MONTH, 1)
-                set(Calendar.HOUR_OF_DAY, 0)
-                set(Calendar.MINUTE, 0)
-                set(Calendar.SECOND, 0)
-                set(Calendar.MILLISECOND, 0)
-            }
+            val calendar =
+                Calendar.getInstance().apply {
+                    set(Calendar.DAY_OF_MONTH, 1)
+                    set(Calendar.HOUR_OF_DAY, 0)
+                    set(Calendar.MINUTE, 0)
+                    set(Calendar.SECOND, 0)
+                    set(Calendar.MILLISECOND, 0)
+                }
             val currentMonthStart = calendar.timeInMillis
 
-            val prevMonthStartCal = (calendar.clone() as Calendar).apply {
-                add(Calendar.MONTH, -1)
-            }
+            val prevMonthStartCal =
+                (calendar.clone() as Calendar).apply {
+                    add(Calendar.MONTH, -1)
+                }
             val prevMonthStart = prevMonthStartCal.timeInMillis
             val prevMonthEnd = currentMonthStart - 1
 
@@ -454,9 +454,10 @@ class MainViewModel(
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val merchantFrequencies: StateFlow<List<MerchantFrequency>> =
-        allTransactions.map { txs: List<Transaction> ->
-            FinancialAnalyticsEngine.computeMerchantFrequencies(txs, minCount = 1)
-        }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
+        allTransactions
+            .map { txs: List<Transaction> ->
+                FinancialAnalyticsEngine.computeMerchantFrequencies(txs, minCount = 1)
+            }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
     val persistedInsights: StateFlow<List<FinancialInsight>> =
         vaultState
@@ -488,12 +489,11 @@ class MainViewModel(
             )
         }.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), emptyList())
 
-
     val consentArtifacts: StateFlow<List<ConsentArtifact>> =
         vaultState
             .flatMapLatest { state ->
                 if (state is VaultState.Unlocked) {
-                    repository.getAllConsentArtifacts()
+                    repository.getAllConsents()
                 } else {
                     flowOf(emptyList())
                 }
@@ -649,12 +649,13 @@ class MainViewModel(
         val activeRules = repository.getActiveRules()
 
         return parsedRecords.map { parsed ->
-            val candidate = DeduplicationEngine.evaluateRecord(
-                parsed = parsed,
-                targetAccountId = targetAccountId,
-                existingTransactions = existingTxs,
-                existingFingerprints = existingFingerprints,
-            )
+            val candidate =
+                DeduplicationEngine.evaluateRecord(
+                    parsed = parsed,
+                    targetAccountId = targetAccountId,
+                    existingTransactions = existingTxs,
+                    existingFingerprints = existingFingerprints,
+                )
             RuleEngine.applyRules(candidate, activeRules, targetAccountId)
         }
     }
@@ -678,48 +679,52 @@ class MainViewModel(
 
         for (candidate in candidates) {
             val rawId = "raw_${UUID.randomUUID()}"
-            val rawRec = RawRecord(
-                id = rawId,
-                sessionId = sessionId,
-                sourceType = ImportSourceType.CSV_FILE,
-                sourceReference = candidate.parsedRecord.referenceNumber,
-                rawPayload = candidate.parsedRecord.rawContent,
-                parserVersion = 1,
-                fingerprint = candidate.fingerprint,
-                timestampEpochMillis = candidate.parsedRecord.timestampEpochMillis,
-            )
+            val rawRec =
+                RawRecord(
+                    id = rawId,
+                    sessionId = sessionId,
+                    sourceType = ImportSourceType.CSV_FILE,
+                    sourceReference = candidate.parsedRecord.referenceNumber,
+                    rawPayload = candidate.parsedRecord.rawContent,
+                    parserVersion = 1,
+                    fingerprint = candidate.fingerprint,
+                    timestampEpochMillis = candidate.parsedRecord.timestampEpochMillis,
+                )
             rawRecords.add(rawRec)
 
             if (candidate.isSelected && candidate.duplicateMatch.status == DuplicateMatchStatus.UNIQUE) {
                 val txId = "tx_${UUID.randomUUID()}"
                 val money = candidate.parsedRecord.amount
 
-                val legDirection = if (candidate.parsedRecord.type == TransactionType.EXPENSE) {
-                    LegDirection.DEBIT
-                } else {
-                    LegDirection.CREDIT
-                }
+                val legDirection =
+                    if (candidate.parsedRecord.type == TransactionType.EXPENSE) {
+                        LegDirection.DEBIT
+                    } else {
+                        LegDirection.CREDIT
+                    }
 
-                val leg = TransactionLeg(
-                    id = "leg_${UUID.randomUUID()}",
-                    transactionId = txId,
-                    accountId = targetAccountId,
-                    amount = money,
-                    direction = legDirection,
-                )
+                val leg =
+                    TransactionLeg(
+                        id = "leg_${UUID.randomUUID()}",
+                        transactionId = txId,
+                        accountId = targetAccountId,
+                        amount = money,
+                        direction = legDirection,
+                    )
 
-                val tx = Transaction(
-                    id = txId,
-                    timestampEpochMillis = candidate.parsedRecord.timestampEpochMillis,
-                    description = candidate.parsedRecord.description,
-                    amount = money,
-                    type = candidate.parsedRecord.type,
-                    status = TransactionStatus.COMPLETED,
-                    categoryId = candidate.suggestedCategoryId,
-                    merchantId = candidate.suggestedMerchantId,
-                    notes = candidate.notes,
-                    legs = listOf(leg),
-                )
+                val tx =
+                    Transaction(
+                        id = txId,
+                        timestampEpochMillis = candidate.parsedRecord.timestampEpochMillis,
+                        description = candidate.parsedRecord.description,
+                        amount = money,
+                        type = candidate.parsedRecord.type,
+                        status = TransactionStatus.COMPLETED,
+                        categoryId = candidate.suggestedCategoryId,
+                        merchantId = candidate.suggestedMerchantId,
+                        notes = candidate.notes,
+                        legs = listOf(leg),
+                    )
 
                 txsToInsert.add(tx)
 
@@ -753,19 +758,20 @@ class MainViewModel(
             }
         }
 
-        val session = ImportSession(
-            id = sessionId,
-            sourceId = sourceName,
-            startedAtEpochMillis = now,
-            completedAtEpochMillis = System.currentTimeMillis(),
-            status = ImportSessionStatus.COMPLETED,
-            fileHash = fileHash,
-            totalRecords = candidates.size,
-            importedCount = importedCount,
-            duplicateCount = duplicateCount,
-            errorCount = 0,
-            parserVersion = 1,
-        )
+        val session =
+            ImportSession(
+                id = sessionId,
+                sourceId = sourceName,
+                startedAtEpochMillis = now,
+                completedAtEpochMillis = System.currentTimeMillis(),
+                status = ImportSessionStatus.COMPLETED,
+                fileHash = fileHash,
+                totalRecords = candidates.size,
+                importedCount = importedCount,
+                duplicateCount = duplicateCount,
+                errorCount = 0,
+                parserVersion = 1,
+            )
 
         repository.commitImportSession(
             session = session,
@@ -787,7 +793,11 @@ class MainViewModel(
         viewModelScope.launch { repository.deleteRule(ruleId) }
     }
 
-    fun simulateNotification(packageName: String, title: String, text: String) {
+    fun simulateNotification(
+        packageName: String,
+        title: String,
+        text: String,
+    ) {
         val parsed = NotificationFinanceParser.parseNotification(packageName, title, text)
         if (parsed != null) {
             BankitNotificationListenerService.stageNotification(parsed)
@@ -795,11 +805,27 @@ class MainViewModel(
     }
 
     fun createVault() {
-        viewModelScope.launch { controller.createVault() }
+        viewModelScope.launch {
+            android.util.Log.i("Bankit", "MainViewModel.createVault: starting...")
+            try {
+                controller.createVault()
+                android.util.Log.i("Bankit", "MainViewModel.createVault: completed. VaultState=${controller.state.value}")
+            } catch (e: Throwable) {
+                android.util.Log.e("Bankit", "MainViewModel.createVault: caught uncaught error", e)
+            }
+        }
     }
 
     fun unlock() {
-        viewModelScope.launch { controller.unlock() }
+        viewModelScope.launch {
+            android.util.Log.i("Bankit", "MainViewModel.unlock: starting...")
+            try {
+                controller.unlock()
+                android.util.Log.i("Bankit", "MainViewModel.unlock: completed. VaultState=${controller.state.value}")
+            } catch (e: Throwable) {
+                android.util.Log.e("Bankit", "MainViewModel.unlock: caught uncaught error", e)
+            }
+        }
     }
 
     fun lock() {
@@ -1143,8 +1169,11 @@ class MainViewModel(
         return report
     }
 
-    suspend fun runRecoveryDrill(backupEnvelopeJson: String, passphrase: String): RecoveryDrillResult {
-        return backupCrypto.verifyBackupEnvelope(backupEnvelopeJson, passphrase).fold(
+    suspend fun runRecoveryDrill(
+        backupEnvelopeJson: String,
+        passphrase: String,
+    ): RecoveryDrillResult =
+        backupCrypto.verifyBackupEnvelope(backupEnvelopeJson, passphrase).fold(
             onSuccess = { it },
             onFailure = { err ->
                 RecoveryDrillResult(
@@ -1154,19 +1183,12 @@ class MainViewModel(
                 )
             },
         )
-    }
 
-    suspend fun exportSanitizedCsv(): String {
-        return repository.exportCsvSanitized()
-    }
+    suspend fun exportSanitizedCsv(): String = repository.exportCsvSanitized()
 
-    suspend fun exportPlaintextJson(): String {
-        return repository.exportJsonPlaintext()
-    }
+    suspend fun exportPlaintextJson(): String = repository.exportJsonPlaintext()
 
-    suspend fun attemptRescueExport(): Result<RescuePayload> {
-        return gateway.attemptRescueExport()
-    }
+    suspend fun attemptRescueExport(): Result<RescuePayload> = gateway.attemptRescueExport()
 
     private fun computeBackupFreshness(lastBackupEpochMillis: Long?): BackupFreshness {
         if (lastBackupEpochMillis == null) {
@@ -1263,29 +1285,31 @@ class MainViewModel(
     ) {
         viewModelScope.launch {
             val now = System.currentTimeMillis()
-            val days = when (cadence) {
-                Cadence.DAILY -> 1
-                Cadence.WEEKLY -> 7
-                Cadence.BIWEEKLY -> 14
-                Cadence.MONTHLY -> 30
-                Cadence.QUARTERLY -> 90
-                Cadence.YEARLY -> 365
-                Cadence.CUSTOM -> 30
-            }
-            val series = RecurringSeries(
-                id = "rec_" + UUID.randomUUID().toString().take(8),
-                name = name,
-                cadence = cadence,
-                expectedAmount = Money(amountMinor, currency),
-                nextExpectedDateEpochMillis = now + (days * 86400000L),
-                lastOccurredEpochMillis = now,
-                categoryId = categoryId,
-                merchantId = merchantId,
-                accountId = accountId,
-                status = RecurringStatus.ACTIVE,
-                notes = notes,
-                intervalDays = days,
-            )
+            val days =
+                when (cadence) {
+                    Cadence.DAILY -> 1
+                    Cadence.WEEKLY -> 7
+                    Cadence.BIWEEKLY -> 14
+                    Cadence.MONTHLY -> 30
+                    Cadence.QUARTERLY -> 90
+                    Cadence.YEARLY -> 365
+                    Cadence.CUSTOM -> 30
+                }
+            val series =
+                RecurringSeries(
+                    id = "rec_" + UUID.randomUUID().toString().take(8),
+                    name = name,
+                    cadence = cadence,
+                    expectedAmount = Money(amountMinor, currency),
+                    nextExpectedDateEpochMillis = now + (days * 86400000L),
+                    lastOccurredEpochMillis = now,
+                    categoryId = categoryId,
+                    merchantId = merchantId,
+                    accountId = accountId,
+                    status = RecurringStatus.ACTIVE,
+                    notes = notes,
+                    intervalDays = days,
+                )
             repository.saveRecurringSeries(series)
         }
     }
@@ -1322,19 +1346,20 @@ class MainViewModel(
         notes: String?,
     ) {
         viewModelScope.launch {
-            val sub = Subscription(
-                id = id ?: ("sub_" + UUID.randomUUID().toString().take(8)),
-                name = name,
-                merchantId = merchantId,
-                accountId = accountId,
-                categoryId = categoryId,
-                billingCycle = cycle,
-                amount = Money(amountMinor, currency),
-                nextRenewalDateEpochMillis = nextRenewalDateEpochMillis,
-                status = SubscriptionStatus.ACTIVE,
-                reminderDaysBefore = reminderDaysBefore,
-                notes = notes,
-            )
+            val sub =
+                Subscription(
+                    id = id ?: ("sub_" + UUID.randomUUID().toString().take(8)),
+                    name = name,
+                    merchantId = merchantId,
+                    accountId = accountId,
+                    categoryId = categoryId,
+                    billingCycle = cycle,
+                    amount = Money(amountMinor, currency),
+                    nextRenewalDateEpochMillis = nextRenewalDateEpochMillis,
+                    status = SubscriptionStatus.ACTIVE,
+                    reminderDaysBefore = reminderDaysBefore,
+                    notes = notes,
+                )
             repository.saveSubscription(sub)
             closeAddSubscription()
         }
@@ -1365,28 +1390,29 @@ class MainViewModel(
         expireEpochMillis: Long,
     ) {
         viewModelScope.launch {
-            val req = AaConsentRequest(
-                providerId = providerId,
-                fipId = fipId,
-                institutionName = institutionName,
-                accountNumberMasked = accountNumberMasked,
-                purposeText = purposeText,
-                dataRangeStartEpochMillis = dataRangeStartEpochMillis,
-                dataRangeEndEpochMillis = dataRangeEndEpochMillis,
-                expireEpochMillis = expireEpochMillis,
-            )
+            val req =
+                AaConsentRequest(
+                    providerId = providerId,
+                    fipId = fipId,
+                    institutionName = institutionName,
+                    accountNumberMasked = accountNumberMasked,
+                    purposeText = purposeText,
+                    dataRangeStartEpochMillis = dataRangeStartEpochMillis,
+                    dataRangeEndEpochMillis = dataRangeEndEpochMillis,
+                    expireEpochMillis = expireEpochMillis,
+                )
             val consent = aaAdapter.requestConsent(req)
-            repository.saveConsentArtifact(consent)
+            repository.createConsent(consent)
             _syncStatusMessage.value = "Consent authorized for ${consent.institutionName}"
         }
     }
 
     fun revokeAaConsent(consentId: String) {
         viewModelScope.launch {
-            val consent = repository.getConsentArtifactById(consentId)
+            val consent = repository.getConsentById(consentId)
             if (consent != null) {
                 val revoked = aaAdapter.revokeConsent(consent)
-                repository.saveConsentArtifact(revoked)
+                repository.createConsent(revoked)
                 _syncStatusMessage.value = "Consent for ${consent.institutionName} revoked"
             }
         }
@@ -1394,7 +1420,7 @@ class MainViewModel(
 
     fun deleteConsent(consentId: String) {
         viewModelScope.launch {
-            repository.deleteConsentArtifact(consentId)
+            repository.deleteConsent(consentId)
             _syncStatusMessage.value = "Consent artifact removed"
         }
     }
@@ -1404,18 +1430,19 @@ class MainViewModel(
         onComplete: (Result<AaFetchResponse>) -> Unit = {},
     ) {
         viewModelScope.launch {
-            val consent = repository.getConsentArtifactById(consentId)
+            val consent = repository.getConsentById(consentId)
             if (consent == null) {
                 val err = Result.failure<AaFetchResponse>(IllegalStateException("Consent not found"))
                 onComplete(err)
                 return@launch
             }
 
-            val req = AaFetchRequest(
-                consentId = consent.id,
-                dataRangeStartEpochMillis = consent.dataRangeStartEpochMillis,
-                dataRangeEndEpochMillis = consent.dataRangeEndEpochMillis,
-            )
+            val req =
+                AaFetchRequest(
+                    consentId = consent.id,
+                    dataRangeStartEpochMillis = consent.dataRangeStartEpochMillis,
+                    dataRangeEndEpochMillis = consent.dataRangeEndEpochMillis,
+                )
 
             val fetchResult = aaAdapter.fetchFinancialData(consent, req)
             if (fetchResult.isSuccess) {
@@ -1434,17 +1461,18 @@ class MainViewModel(
             val kp = syncCryptoService.generateDeviceKeyPair()
             val deviceId = "dev_${UUID.randomUUID().toString().take(8)}"
             val fingerprint = syncCryptoService.generateDeviceFingerprint(kp.publicKeyBase64)
-            val device = SyncDevice(
-                id = deviceId,
-                deviceName = deviceName,
-                devicePublicKey = kp.publicKeyBase64,
-                fingerprint = fingerprint,
-                trustState = DeviceTrustState.TRUSTED,
-                enrolledAtEpochMillis = System.currentTimeMillis(),
-                lastSyncedEpochMillis = null,
-                lastSeenSequence = 0L,
-            )
-            repository.saveSyncDevice(device)
+            val device =
+                SyncDevice(
+                    deviceId = deviceId,
+                    deviceName = deviceName,
+                    publicKeyHex = kp.publicKeyBase64,
+                    fingerprint = fingerprint,
+                    trustState = DeviceTrustState.TRUSTED,
+                    enrolledAtEpochMillis = System.currentTimeMillis(),
+                    lastSeenEpochMillis = System.currentTimeMillis(),
+                    isRevoked = false,
+                )
+            repository.registerSyncDevice(device)
             _syncStatusMessage.value = "Paired device '$deviceName' ($fingerprint)"
         }
     }
@@ -1458,7 +1486,7 @@ class MainViewModel(
 
     fun deleteSyncDevice(deviceId: String) {
         viewModelScope.launch {
-            repository.deleteSyncDevice(deviceId)
+            repository.revokeSyncDevice(deviceId)
             _syncStatusMessage.value = "Device deleted"
         }
     }
@@ -1467,41 +1495,42 @@ class MainViewModel(
         viewModelScope.launch {
             val dummyMaster = ByteArray(32) { 42.toByte() }
             val syncKey = syncCryptoService.deriveSyncKey(dummyMaster)
-            val localDev = repository.getActiveSyncDevicesList().firstOrNull()
-            val localDevId = localDev?.id ?: "dev_primary_local"
+            val localDev = repository.getActiveSyncDevices().first().firstOrNull()
+            val localDevId = localDev?.deviceId ?: "dev_primary_local"
 
-            val unackedChanges = repository.getUnacknowledgedChanges()
-            val tombstones = repository.getAllSyncTombstonesList()
-            val envelope = syncEngine.buildEnvelope(
-                senderDeviceId = localDevId,
-                changes = unackedChanges,
-                tombstones = tombstones,
-                syncKey = syncKey,
-            )
+            val unackedChanges = repository.getUnacknowledgedChanges().first()
+            val tombstones = repository.getAllSyncTombstones().first()
+            val envelope =
+                syncEngine.buildEnvelope(
+                    senderDeviceId = localDevId,
+                    changes = unackedChanges,
+                    tombstones = tombstones,
+                    syncKey = syncKey,
+                )
 
-            val report = syncEngine.processIncomingEnvelope(
-                envelope = envelope,
-                localDeviceId = localDevId,
-                syncKey = syncKey,
-                localTombstonedEntityIds = tombstones.map { it.entityId }.toSet(),
-                onRecordConflict = { conflict ->
-                    viewModelScope.launch { repository.saveSyncConflict(conflict) }
-                },
-            )
+            val report =
+                syncEngine.processIncomingEnvelope(
+                    envelope = envelope,
+                    localDeviceId = localDevId,
+                    syncKey = syncKey,
+                    localTombstonedEntityIds = tombstones.map { it.entityId }.toSet(),
+                    onRecordConflict = { conflict ->
+                        viewModelScope.launch { repository.recordSyncConflict(conflict) }
+                    },
+                )
             _lastSyncReport.value = report
             _syncStatusMessage.value = "Sync complete. Pulled: ${report.changesPulledCount}, Conflicts: ${report.conflictsDetectedCount}"
             onComplete(report)
         }
     }
 
-    fun resolveSyncConflict(conflictId: String, choice: ConflictResolutionChoice) {
+    fun resolveSyncConflict(
+        conflictId: String,
+        choice: ConflictResolutionChoice,
+    ) {
         viewModelScope.launch {
-            val conflict = repository.getSyncConflictById(conflictId)
-            if (conflict != null) {
-                val resolved = syncEngine.resolveConflictDeterministically(conflict, choice)
-                repository.saveSyncConflict(resolved)
-                _syncStatusMessage.value = "Conflict for ${conflict.entityType} resolved (${choice.name})"
-            }
+            repository.resolveSyncConflict(conflictId, choice)
+            _syncStatusMessage.value = "Conflict $conflictId resolved (${choice.name})"
         }
     }
 
@@ -1509,4 +1538,3 @@ class MainViewModel(
         _syncStatusMessage.value = null
     }
 }
-

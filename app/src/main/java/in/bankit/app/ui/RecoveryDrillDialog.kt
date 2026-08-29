@@ -2,7 +2,6 @@ package `in`.bankit.app.ui
 
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Column
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -24,7 +23,6 @@ import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.rememberCoroutineScope
 import androidx.compose.runtime.setValue
-import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.text.font.FontWeight
@@ -51,13 +49,15 @@ fun RecoveryDrillDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
-                    "A recovery drill non-destructively tests whether an encrypted backup file can be decrypted and restored without modifying your current active ledger.",
+                    "A recovery drill non-destructively tests whether an encrypted backup file can be " +
+                        "decrypted and restored without modifying your current active ledger.",
                     style = MaterialTheme.typography.bodySmall,
                     color = Color.Gray,
                 )
@@ -84,9 +84,10 @@ fun RecoveryDrillDialog(
                     Card(
                         modifier = Modifier.fillMaxWidth(),
                         shape = RoundedCornerShape(12.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = if (res.isSuccessful) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
-                        ),
+                        colors =
+                            CardDefaults.cardColors(
+                                containerColor = if (res.isSuccessful) Color(0xFFE8F5E9) else Color(0xFFFFEBEE),
+                            ),
                     ) {
                         Column(
                             modifier = Modifier.padding(14.dp),
@@ -104,7 +105,11 @@ fun RecoveryDrillDialog(
                             )
                             if (res.isSuccessful) {
                                 Text(
-                                    "• Verified Accounts: ${res.accountCount}\n• Verified Transactions: ${res.transactionCount}\n• Budgets: ${res.budgetCount}\n• Goals: ${res.goalCount}\n• Schema Version: ${res.schemaVersion}",
+                                    "• Verified Accounts: ${res.accountCount}\n" +
+                                        "• Verified Transactions: ${res.transactionCount}\n" +
+                                        "• Budgets: ${res.budgetCount}\n" +
+                                        "• Goals: ${res.goalCount}\n" +
+                                        "• Schema Version: ${res.schemaVersion}",
                                     style = MaterialTheme.typography.bodySmall,
                                     fontWeight = FontWeight.Medium,
                                 )

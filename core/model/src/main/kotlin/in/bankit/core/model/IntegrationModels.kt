@@ -44,11 +44,10 @@ data class ConsentArtifact(
     val revokedAtEpochMillis: Long? = null,
     val signature: String? = null,
 ) {
-    fun isValidNow(currentTimeMillis: Long = System.currentTimeMillis()): Boolean {
-        return status == ConsentStatus.ACTIVE &&
+    fun isValidNow(currentTimeMillis: Long = System.currentTimeMillis()): Boolean =
+        status == ConsentStatus.ACTIVE &&
             revokedAtEpochMillis == null &&
             currentTimeMillis < expireEpochMillis
-    }
 }
 
 @Serializable

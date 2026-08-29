@@ -1,11 +1,8 @@
 package `in`.bankit.app.ui
 
-import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
-import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
@@ -17,9 +14,7 @@ import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.CircularProgressIndicator
-import androidx.compose.material3.Divider
 import androidx.compose.material3.MaterialTheme
-import androidx.compose.material3.OutlinedButton
 import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.material3.TextButton
@@ -57,9 +52,10 @@ fun SecurityStatusDialog(
         },
         text = {
             Column(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .verticalScroll(rememberScrollState()),
+                modifier =
+                    Modifier
+                        .fillMaxWidth()
+                        .verticalScroll(rememberScrollState()),
                 verticalArrangement = Arrangement.spacedBy(14.dp),
             ) {
                 Text(
@@ -81,11 +77,12 @@ fun SecurityStatusDialog(
                     title = "Android Keystore Protection",
                     statusText = if (securityStatus.isHardwareKeystoreActive) "SECURE" else "EMULATED",
                     statusColor = if (securityStatus.isHardwareKeystoreActive) MaterialTheme.colorScheme.primary else Color(0xFFE65100),
-                    description = if (securityStatus.isHardwareKeystoreActive) {
-                        "Master key wrapped in non-exportable hardware-backed Keystore"
-                    } else {
-                        "Standard software-backed keystore provider"
-                    },
+                    description =
+                        if (securityStatus.isHardwareKeystoreActive) {
+                            "Master key wrapped in non-exportable hardware-backed Keystore"
+                        } else {
+                            "Standard software-backed keystore provider"
+                        },
                 )
 
                 // 3. Offline Isolation
@@ -101,20 +98,22 @@ fun SecurityStatusDialog(
                     title = "Screen Protection (FLAG_SECURE)",
                     statusText = if (securityStatus.isScreenProtectionActive) "ENABLED" else "DISABLED",
                     statusColor = if (securityStatus.isScreenProtectionActive) Color(0xFF2E7D32) else Color(0xFFC62828),
-                    description = if (securityStatus.isScreenProtectionActive) {
-                        "Screenshots and recent app task switcher previews blocked"
-                    } else {
-                        "Screen capture permitted by user setting"
-                    },
+                    description =
+                        if (securityStatus.isScreenProtectionActive) {
+                            "Screenshots and recent app task switcher previews blocked"
+                        } else {
+                            "Screen capture permitted by user setting"
+                        },
                 )
 
                 // 5. Backup Freshness
                 val freshness = securityStatus.backupFreshness
-                val (freshBadge, freshColor) = when (freshness.status) {
-                    BackupFreshnessStatus.UP_TO_DATE -> "FRESH" to Color(0xFF2E7D32)
-                    BackupFreshnessStatus.STALE -> "STALE" to Color(0xFFE65100)
-                    BackupFreshnessStatus.NEVER_BACKED_UP -> "HIGH RISK" to Color(0xFFC62828)
-                }
+                val (freshBadge, freshColor) =
+                    when (freshness.status) {
+                        BackupFreshnessStatus.UP_TO_DATE -> "FRESH" to Color(0xFF2E7D32)
+                        BackupFreshnessStatus.STALE -> "STALE" to Color(0xFFE65100)
+                        BackupFreshnessStatus.NEVER_BACKED_UP -> "HIGH RISK" to Color(0xFFC62828)
+                    }
                 SecurityAuditCard(
                     title = "Backup Freshness",
                     statusText = freshBadge,
@@ -130,11 +129,12 @@ fun SecurityStatusDialog(
                     title = "Device Environment",
                     statusText = envBadge,
                     statusColor = envColor,
-                    description = if (env.advisories.isEmpty()) {
-                        "Standard production Android runtime. No su binaries detected."
-                    } else {
-                        env.advisories.joinToString("\n• ", prefix = "• ")
-                    },
+                    description =
+                        if (env.advisories.isEmpty()) {
+                            "Standard production Android runtime. No su binaries detected."
+                        } else {
+                            env.advisories.joinToString("\n• ", prefix = "• ")
+                        },
                 )
 
                 // 7. Database Integrity Live Check
@@ -171,7 +171,12 @@ fun SecurityStatusDialog(
                         }
                         integrityReport?.let { rep ->
                             Text(
-                                text = if (rep.isHealthy) "✓ Database integrity verified: ${rep.details}" else "⚠️ Integrity warning: ${rep.details}",
+                                text =
+                                    if (rep.isHealthy) {
+                                        "✓ Database integrity verified: ${rep.details}"
+                                    } else {
+                                        "⚠️ Integrity warning: ${rep.details}"
+                                    },
                                 style = MaterialTheme.typography.bodySmall,
                                 color = if (rep.isHealthy) Color(0xFF2E7D32) else Color(0xFFC62828),
                                 fontWeight = FontWeight.Medium,

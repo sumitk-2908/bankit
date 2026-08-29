@@ -6,14 +6,14 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BankitCsvParserTest {
-
     @Test
     fun parseStandardCommaCsv() {
-        val csv = """
+        val csv =
+            """
             Date,Narration,Amount
             25/08/2026,Swiggy Order,450.00
             26/08/2026,Salary,75000.00
-        """.trimIndent()
+            """.trimIndent()
 
         val rows = BankitCsvParser.parse(csv)
         assertEquals(3, rows.size)
@@ -24,11 +24,12 @@ class BankitCsvParserTest {
 
     @Test
     fun parseQuotedFieldsWithCommas() {
-        val csv = """
+        val csv =
+            """
             Date,Description,Amount
             "25/08/2026","Swiggy, Bangalore IN","450.00"
             "26/08/2026","Acme, Inc.","75,000.00"
-        """.trimIndent()
+            """.trimIndent()
 
         val rows = BankitCsvParser.parse(csv)
         assertEquals(3, rows.size)

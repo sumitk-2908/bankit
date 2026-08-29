@@ -11,24 +11,25 @@ import org.junit.Assert.assertTrue
 import org.junit.Test
 
 class BankCsvAdaptersTest {
-
-    private val testAccount = Account(
-        id = "acc_hdfc_1",
-        name = "HDFC Salary",
-        type = AccountType.CHECKING,
-        category = AccountCategory.ASSET,
-        currency = CurrencyCode.INR,
-        openingBalance = Money.zero(CurrencyCode.INR),
-        currentBalance = Money.zero(CurrencyCode.INR),
-    )
+    private val testAccount =
+        Account(
+            id = "acc_hdfc_1",
+            name = "HDFC Salary",
+            type = AccountType.CHECKING,
+            category = AccountCategory.ASSET,
+            currency = CurrencyCode.INR,
+            openingBalance = Money.zero(CurrencyCode.INR),
+            currentBalance = Money.zero(CurrencyCode.INR),
+        )
 
     @Test
     fun hdfcAdapterParsesDebitAndCredit() {
-        val csv = """
+        val csv =
+            """
             Date,Narration,Chq./Ref.No.,Value Dt,Withdrawal Amt.,Deposit Amt.,Closing Balance
             25/08/2026,UPI-SWIGGY-423456789012,423456789012,25/08/2026,450.00,,45200.00
             26/08/2026,SALARY CREDIT FROM ACME CORP,SAL987654,26/08/2026,,75000.00,120200.00
-        """.trimIndent()
+            """.trimIndent()
 
         val rows = BankitCsvParser.parse(csv)
         val adapter = HdfcBankCsvAdapter()
@@ -51,11 +52,12 @@ class BankCsvAdaptersTest {
 
     @Test
     fun sbiAdapterParsesCorrectly() {
-        val csv = """
+        val csv =
+            """
             Txn Date,Value Date,Description,Ref No./Cheque No.,Debit,Credit,Balance
             25-08-2026,25-08-2026,TRANSFER TO ZOMATO UPI,UPI456789012345,350.00,,32000.00
             26-08-2026,26-08-2026,DIVIDEND RECEIVED TCS,DIV123456,,1200.00,33200.00
-        """.trimIndent()
+            """.trimIndent()
 
         val rows = BankitCsvParser.parse(csv)
         val adapter = SbiBankCsvAdapter()
@@ -75,7 +77,15 @@ class BankCsvAdaptersTest {
     fun autoDetectsBankCsvFormat() {
         val hdfcHeader = listOf("Date", "Narration", "Chq./Ref.No.", "Value Dt", "Withdrawal Amt.", "Deposit Amt.", "Closing Balance")
         val sbiHeader = listOf("Txn Date", "Value Date", "Description", "Ref No./Cheque No.", "Debit", "Credit", "Balance")
-        val iciciHeader = listOf("Transaction Date", "Value Date", "Cheque Number", "Transaction Remarks", "Withdrawal Amount (INR)", "Deposit Amount (INR)")
+        val iciciHeader =
+            listOf(
+                "Transaction Date",
+                "Value Date",
+                "Cheque Number",
+                "Transaction Remarks",
+                "Withdrawal Amount (INR)",
+                "Deposit Amount (INR)",
+            )
         val axisHeader = listOf("Tran Date", "CHQNO", "PARTICULAR", "DR", "CR", "BAL")
 
         assertTrue(CsvAdapterRegistry.detectAdapter(listOf(hdfcHeader)) is HdfcBankCsvAdapter)

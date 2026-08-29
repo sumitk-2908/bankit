@@ -25,7 +25,6 @@ import org.junit.Test
  * - Network-failure simulation: null/error response handled gracefully
  */
 class AaIngestionTest {
-
     private val adapter = SandboxAccountAggregatorAdapter()
 
     // -------------------------------------------------------------------------
@@ -63,16 +62,17 @@ class AaIngestionTest {
 
     @Test
     fun sandboxAdapter_requestConsent_producesActiveArtifactWithSignature() {
-        val request = AaConsentRequest(
-            providerId = "SETU",
-            fipId = "FIP-ICICI",
-            institutionName = "ICICI Bank",
-            accountNumberMasked = "XX7891",
-            purposeText = "Tax reconciliation and budget tracking",
-            dataRangeStartEpochMillis = 1700000000000L,
-            dataRangeEndEpochMillis = 1702000000000L,
-            expireEpochMillis = 1710000000000L,
-        )
+        val request =
+            AaConsentRequest(
+                providerId = "SETU",
+                fipId = "FIP-ICICI",
+                institutionName = "ICICI Bank",
+                accountNumberMasked = "XX7891",
+                purposeText = "Tax reconciliation and budget tracking",
+                dataRangeStartEpochMillis = 1700000000000L,
+                dataRangeEndEpochMillis = 1702000000000L,
+                expireEpochMillis = 1710000000000L,
+            )
 
         val consent = adapter.requestConsent(request)
 
@@ -90,11 +90,12 @@ class AaIngestionTest {
     fun sandboxAdapter_fetchData_producesStructuredAccountAndTransactions() {
         val now = System.currentTimeMillis()
         val consent = buildActiveConsent(nowMillis = now)
-        val request = AaFetchRequest(
-            consentId = consent.id,
-            dataRangeStartEpochMillis = consent.dataRangeStartEpochMillis,
-            dataRangeEndEpochMillis = consent.dataRangeEndEpochMillis,
-        )
+        val request =
+            AaFetchRequest(
+                consentId = consent.id,
+                dataRangeStartEpochMillis = consent.dataRangeStartEpochMillis,
+                dataRangeEndEpochMillis = consent.dataRangeEndEpochMillis,
+            )
 
         val result = adapter.fetchFinancialData(consent, request, currentTimeMillis = now)
 
@@ -132,7 +133,8 @@ class AaIngestionTest {
                 assertTrue(tx.timestampEpochMillis > 0)
                 // Transactions must fall within the requested data range
                 assertTrue(
-                    "TX timestamp ${tx.timestampEpochMillis} outside range [${consent.dataRangeStartEpochMillis}..${consent.dataRangeEndEpochMillis}]",
+                    "TX timestamp ${tx.timestampEpochMillis} outside range " +
+                        "[${consent.dataRangeStartEpochMillis}..${consent.dataRangeEndEpochMillis}]",
                     tx.timestampEpochMillis in consent.dataRangeStartEpochMillis..consent.dataRangeEndEpochMillis,
                 )
             }
@@ -195,18 +197,19 @@ class AaIngestionTest {
 
     @Test
     fun sandboxAdapter_expiredConsent_rejectsDataFetch() {
-        val consent = ConsentArtifact(
-            id = "c_expired",
-            consentHandle = "h_expired",
-            providerId = "SETU",
-            fipId = "FIP-SBI",
-            institutionName = "SBI",
-            status = ConsentStatus.ACTIVE,
-            dataRangeStartEpochMillis = 1000L,
-            dataRangeEndEpochMillis = 2000L,
-            expireEpochMillis = 3000L,  // Consent expires at 3000ms
-            purposeText = "Test",
-        )
+        val consent =
+            ConsentArtifact(
+                id = "c_expired",
+                consentHandle = "h_expired",
+                providerId = "SETU",
+                fipId = "FIP-SBI",
+                institutionName = "SBI",
+                status = ConsentStatus.ACTIVE,
+                dataRangeStartEpochMillis = 1000L,
+                dataRangeEndEpochMillis = 2000L,
+                expireEpochMillis = 3000L, // Consent expires at 3000ms
+                purposeText = "Test",
+            )
 
         val request = AaFetchRequest(consent.id, 1000L, 2000L)
         val result = adapter.fetchFinancialData(consent, request, currentTimeMillis = 4000L) // After expiry
@@ -220,18 +223,19 @@ class AaIngestionTest {
     @Test
     fun sandboxAdapter_consentAtExactExpiry_isRejected() {
         val expiry = 5000L
-        val consent = ConsentArtifact(
-            id = "c_at_expiry",
-            consentHandle = "h_at_expiry",
-            providerId = "SETU",
-            fipId = "FIP-AXIS",
-            institutionName = "Axis Bank",
-            status = ConsentStatus.ACTIVE,
-            dataRangeStartEpochMillis = 1000L,
-            dataRangeEndEpochMillis = 2000L,
-            expireEpochMillis = expiry,
-            purposeText = "Boundary test",
-        )
+        val consent =
+            ConsentArtifact(
+                id = "c_at_expiry",
+                consentHandle = "h_at_expiry",
+                providerId = "SETU",
+                fipId = "FIP-AXIS",
+                institutionName = "Axis Bank",
+                status = ConsentStatus.ACTIVE,
+                dataRangeStartEpochMillis = 1000L,
+                dataRangeEndEpochMillis = 2000L,
+                expireEpochMillis = expiry,
+                purposeText = "Boundary test",
+            )
 
         val request = AaFetchRequest(consent.id, 1000L, 2000L)
         val result = adapter.fetchFinancialData(consent, request, currentTimeMillis = expiry) // Exactly at expiry
@@ -247,18 +251,19 @@ class AaIngestionTest {
 
     @Test
     fun sandboxAdapter_requestBeforeAuthorizedStart_isRejected() {
-        val consent = ConsentArtifact(
-            id = "c_bounded",
-            consentHandle = "h_bounded",
-            providerId = "SETU",
-            fipId = "FIP-ICICI",
-            institutionName = "ICICI Bank",
-            status = ConsentStatus.ACTIVE,
-            dataRangeStartEpochMillis = 1000L,
-            dataRangeEndEpochMillis = 2000L,
-            expireEpochMillis = 5000L,
-            purposeText = "Bounded range test",
-        )
+        val consent =
+            ConsentArtifact(
+                id = "c_bounded",
+                consentHandle = "h_bounded",
+                providerId = "SETU",
+                fipId = "FIP-ICICI",
+                institutionName = "ICICI Bank",
+                status = ConsentStatus.ACTIVE,
+                dataRangeStartEpochMillis = 1000L,
+                dataRangeEndEpochMillis = 2000L,
+                expireEpochMillis = 5000L,
+                purposeText = "Bounded range test",
+            )
 
         val request = AaFetchRequest(consent.id, dataRangeStartEpochMillis = 500L, dataRangeEndEpochMillis = 1500L)
         val result = adapter.fetchFinancialData(consent, request, currentTimeMillis = 1500L)
@@ -270,18 +275,19 @@ class AaIngestionTest {
 
     @Test
     fun sandboxAdapter_requestBeyondAuthorizedEnd_isRejected() {
-        val consent = ConsentArtifact(
-            id = "c_bounded2",
-            consentHandle = "h_bounded2",
-            providerId = "SETU",
-            fipId = "FIP-PNB",
-            institutionName = "Punjab National Bank",
-            status = ConsentStatus.ACTIVE,
-            dataRangeStartEpochMillis = 1000L,
-            dataRangeEndEpochMillis = 2000L,
-            expireEpochMillis = 5000L,
-            purposeText = "Bounded range test",
-        )
+        val consent =
+            ConsentArtifact(
+                id = "c_bounded2",
+                consentHandle = "h_bounded2",
+                providerId = "SETU",
+                fipId = "FIP-PNB",
+                institutionName = "Punjab National Bank",
+                status = ConsentStatus.ACTIVE,
+                dataRangeStartEpochMillis = 1000L,
+                dataRangeEndEpochMillis = 2000L,
+                expireEpochMillis = 5000L,
+                purposeText = "Bounded range test",
+            )
 
         val request = AaFetchRequest(consent.id, dataRangeStartEpochMillis = 1200L, dataRangeEndEpochMillis = 3000L)
         val result = adapter.fetchFinancialData(consent, request, currentTimeMillis = 1500L)
@@ -292,18 +298,19 @@ class AaIngestionTest {
 
     @Test
     fun sandboxAdapter_requestExactlyWithinBounds_succeeds() {
-        val consent = ConsentArtifact(
-            id = "c_exact",
-            consentHandle = "h_exact",
-            providerId = "SETU",
-            fipId = "FIP-BOB",
-            institutionName = "Bank of Baroda",
-            status = ConsentStatus.ACTIVE,
-            dataRangeStartEpochMillis = 1000L,
-            dataRangeEndEpochMillis = 2000L,
-            expireEpochMillis = 5000L,
-            purposeText = "Exact bounds test",
-        )
+        val consent =
+            ConsentArtifact(
+                id = "c_exact",
+                consentHandle = "h_exact",
+                providerId = "SETU",
+                fipId = "FIP-BOB",
+                institutionName = "Bank of Baroda",
+                status = ConsentStatus.ACTIVE,
+                dataRangeStartEpochMillis = 1000L,
+                dataRangeEndEpochMillis = 2000L,
+                expireEpochMillis = 5000L,
+                purposeText = "Exact bounds test",
+            )
 
         val request = AaFetchRequest(consent.id, 1000L, 2000L)
         val result = adapter.fetchFinancialData(consent, request, currentTimeMillis = 1500L)
@@ -328,8 +335,16 @@ class AaIngestionTest {
 
         assertFalse("fetchId must be unique per call", r1.fetchId == r2.fetchId)
         // But the underlying transaction references must be equal (same sandbox data)
-        val txRefs1 = r1.accounts.flatMap { it.transactions }.map { it.transactionRef }.toSet()
-        val txRefs2 = r2.accounts.flatMap { it.transactions }.map { it.transactionRef }.toSet()
+        val txRefs1 =
+            r1.accounts
+                .flatMap { it.transactions }
+                .map { it.transactionRef }
+                .toSet()
+        val txRefs2 =
+            r2.accounts
+                .flatMap { it.transactions }
+                .map { it.transactionRef }
+                .toSet()
         assertEquals(txRefs1, txRefs2)
     }
 
@@ -341,12 +356,17 @@ class AaIngestionTest {
         val consent = buildActiveConsent(nowMillis = now)
         val request = AaFetchRequest(consent.id, consent.dataRangeStartEpochMillis, consent.dataRangeEndEpochMillis)
 
-        val transactions = adapter.fetchFinancialData(consent, request, now)
-            .getOrThrow().accounts.flatMap { it.transactions }
+        val transactions =
+            adapter
+                .fetchFinancialData(consent, request, now)
+                .getOrThrow()
+                .accounts
+                .flatMap { it.transactions }
 
-        val fingerprints = transactions.map { tx ->
-            "aa_${consent.accountNumberMasked}_${tx.transactionRef}_${tx.timestampEpochMillis}_${tx.amountMinor}"
-        }
+        val fingerprints =
+            transactions.map { tx ->
+                "aa_${consent.accountNumberMasked}_${tx.transactionRef}_${tx.timestampEpochMillis}_${tx.amountMinor}"
+            }
 
         // All fingerprints must be unique — no two transactions should collide
         assertEquals("Transaction fingerprints must be unique", fingerprints.size, fingerprints.toSet().size)
@@ -371,11 +391,12 @@ class AaIngestionTest {
     @Test
     fun consentArtifact_multipleProviders_trackedIndependently() {
         val hdfcConsent = buildActiveConsent(fipId = "FIP-HDFC", institutionName = "HDFC Bank")
-        val sbiConsent  = buildActiveConsent(fipId = "FIP-SBI",  institutionName = "SBI")
+        val sbiConsent = buildActiveConsent(fipId = "FIP-SBI", institutionName = "SBI")
         val iciciConsent = buildActiveConsent(fipId = "FIP-ICICI", institutionName = "ICICI Bank")
 
-        val activeConsents = listOf(hdfcConsent, sbiConsent, iciciConsent)
-            .filter { it.isValidNow() }
+        val activeConsents =
+            listOf(hdfcConsent, sbiConsent, iciciConsent)
+                .filter { it.isValidNow() }
 
         assertEquals(3, activeConsents.size)
         assertEquals(setOf("FIP-HDFC", "FIP-SBI", "FIP-ICICI"), activeConsents.map { it.fipId }.toSet())
@@ -385,7 +406,7 @@ class AaIngestionTest {
     fun revokeConsent_onlyTargetedConsentIsRevoked() {
         val now = System.currentTimeMillis()
         val hdfc = buildActiveConsent(fipId = "FIP-HDFC", nowMillis = now)
-        val sbi  = buildActiveConsent(fipId = "FIP-SBI",  nowMillis = now)
+        val sbi = buildActiveConsent(fipId = "FIP-SBI", nowMillis = now)
 
         val revokedHdfc = adapter.revokeConsent(hdfc)
 
@@ -401,21 +422,22 @@ class AaIngestionTest {
     @Test
     fun sandboxAdapter_nullConsentHandle_stillCreatesConsent() {
         // Edge case: no pre-existing consent handle (fresh request)
-        val request = AaConsentRequest(
-            providerId = "FINVU",
-            fipId = "FIP-KOTAK",
-            institutionName = "Kotak Mahindra Bank",
-            accountNumberMasked = null,  // Not known ahead of time
-            purposeText = "Expense tracking",
-            dataRangeStartEpochMillis = 1700000000000L,
-            dataRangeEndEpochMillis = 1702000000000L,
-            expireEpochMillis = 1710000000000L,
-        )
+        val request =
+            AaConsentRequest(
+                providerId = "FINVU",
+                fipId = "FIP-KOTAK",
+                institutionName = "Kotak Mahindra Bank",
+                accountNumberMasked = null, // Not known ahead of time
+                purposeText = "Expense tracking",
+                dataRangeStartEpochMillis = 1700000000000L,
+                dataRangeEndEpochMillis = 1702000000000L,
+                expireEpochMillis = 1710000000000L,
+            )
 
         val consent = adapter.requestConsent(request)
 
         assertEquals(ConsentStatus.ACTIVE, consent.status)
-        assertNotNull(consent.accountNumberMasked)  // Sandbox generates a masked number
+        assertNotNull(consent.accountNumberMasked) // Sandbox generates a masked number
         assertFalse(consent.accountNumberMasked!!.isBlank())
     }
 
@@ -443,9 +465,7 @@ class AaIngestionTest {
 // -------------------------------------------------------------------------
 
 /** Returns true if this consent has been explicitly revoked. */
-private fun ConsentArtifact.isRevoked(): Boolean =
-    status == ConsentStatus.REVOKED || revokedAtEpochMillis != null
+private fun ConsentArtifact.isRevoked(): Boolean = status == ConsentStatus.REVOKED || revokedAtEpochMillis != null
 
 /** Returns true if this consent is currently valid (active + not expired). */
-private fun ConsentArtifact.isValidNow(): Boolean =
-    isValidNow(System.currentTimeMillis())
+private fun ConsentArtifact.isValidNow(): Boolean = isValidNow(System.currentTimeMillis())

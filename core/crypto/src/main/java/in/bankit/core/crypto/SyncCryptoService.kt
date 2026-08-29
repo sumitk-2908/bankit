@@ -3,7 +3,6 @@ package `in`.bankit.core.crypto
 import java.security.MessageDigest
 import java.security.SecureRandom
 import java.util.Base64
-import java.util.HexFormat
 import javax.crypto.Cipher
 import javax.crypto.Mac
 import javax.crypto.spec.GCMParameterSpec
@@ -39,7 +38,6 @@ class SyncCryptoService {
     private val secureRandom = SecureRandom()
     private val b64Encoder = Base64.getEncoder()
     private val b64Decoder = Base64.getDecoder()
-    private val hexFormat = HexFormat.of()
 
     companion object {
         private const val SYNC_DOMAIN_INFO = "Bankit_E2EE_Sync_Key_v1"
@@ -48,24 +46,52 @@ class SyncCryptoService {
         private const val GCM_TAG_BYTES = 16
         private const val NONCE_BYTES = 12
         private const val KEY_BYTES = 32
+
+        private fun bytesToHex(bytes: ByteArray): String {
+            val hexDigits = "0123456789abcdef"
+            val chars = CharArray(bytes.size * 2)
+            for (i in bytes.indices) {
+                val byteVal = bytes[i].toInt() and 0xFF
+                chars[i * 2] = hexDigits[byteVal ushr 4]
+                chars[i * 2 + 1] = hexDigits[byteVal and 0x0F]
+            }
+            return String(chars)
+        }
+
+        private fun hexToBytes(hex: String): ByteArray {
+            require(hex.length % 2 == 0) { "Hex string must have even length" }
+            val bytes = ByteArray(hex.length / 2)
+            for (i in bytes.indices) {
+                val high = Character.digit(hex[i * 2], 16)
+                val low = Character.digit(hex[i * 2 + 1], 16)
+                require(high >= 0 && low >= 0) { "Invalid hex character at index ${i * 2}" }
+                bytes[i] = ((high shl 4) or low).toByte()
+            }
+            return bytes
+        }
     }
 
     /**
      * Derives a dedicated 256-bit Sync AES key from vault master key with HKDF-like domain separation.
      */
-    fun deriveSyncKey(masterKeyBytes: ByteArray, salt: ByteArray = ByteArray(16)): ByteArray {
-        return hkdfExtractAndExpand(
+    fun deriveSyncKey(
+        masterKeyBytes: ByteArray,
+        salt: ByteArray = ByteArray(16),
+    ): ByteArray =
+        hkdfExtractAndExpand(
             prk = masterKeyBytes,
             salt = salt,
             info = SYNC_DOMAIN_INFO.toByteArray(Charsets.UTF_8),
             length = KEY_BYTES,
         )
-    }
 
     /**
      * Derives a pairing authentication key for cross-device handshake.
      */
-    fun derivePairingKey(pairingPassphrase: String, salt: ByteArray): ByteArray {
+    fun derivePairingKey(
+        pairingPassphrase: String,
+        salt: ByteArray,
+    ): ByteArray {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(salt, "HmacSHA256"))
         val prk = mac.doFinal(pairingPassphrase.toByteArray(Charsets.UTF_8))
@@ -88,9 +114,10 @@ class SyncCryptoService {
         val nonce = ByteArray(NONCE_BYTES).also(secureRandom::nextBytes)
         val secretKey = SecretKeySpec(syncKey, "AES")
 
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, nonce))
-        }
+        val cipher =
+            Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.ENCRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, nonce))
+            }
 
         val plainBytes = plainJson.toByteArray(Charsets.UTF_8)
         val cipherAndTag = cipher.doFinal(plainBytes)
@@ -101,8 +128,8 @@ class SyncCryptoService {
 
         return EncryptedSyncResult(
             ciphertextBase64 = b64Encoder.encodeToString(ciphertext),
-            nonceHex = hexFormat.formatHex(nonce),
-            authTagHex = hexFormat.formatHex(authTag),
+            nonceHex = bytesToHex(nonce),
+            authTagHex = bytesToHex(authTag),
         )
     }
 
@@ -117,21 +144,23 @@ class SyncCryptoService {
     ): String {
         require(syncKey.size == KEY_BYTES) { "Sync key must be 32 bytes (256 bits)" }
         val ciphertext = b64Decoder.decode(ciphertextBase64)
-        val nonce = hexFormat.parseHex(nonceHex)
-        val authTag = hexFormat.parseHex(authTagHex)
+        val nonce = hexToBytes(nonceHex)
+        val authTag = hexToBytes(authTagHex)
 
         val combined = ciphertext + authTag
         val secretKey = SecretKeySpec(syncKey, "AES")
 
-        val cipher = Cipher.getInstance("AES/GCM/NoPadding").apply {
-            init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, nonce))
-        }
+        val cipher =
+            Cipher.getInstance("AES/GCM/NoPadding").apply {
+                init(Cipher.DECRYPT_MODE, secretKey, GCMParameterSpec(GCM_TAG_BITS, nonce))
+            }
 
-        val plainBytes = try {
-            cipher.doFinal(combined)
-        } catch (e: Exception) {
-            throw IllegalArgumentException("Sync payload integrity verification failed or invalid sync key", e)
-        }
+        val plainBytes =
+            try {
+                cipher.doFinal(combined)
+            } catch (e: Exception) {
+                throw IllegalArgumentException("Sync payload integrity verification failed or invalid sync key", e)
+            }
 
         return String(plainBytes, Charsets.UTF_8)
     }
@@ -144,9 +173,9 @@ class SyncCryptoService {
         val digest = MessageDigest.getInstance("SHA-256")
         val publicBytes = digest.digest(privateBytes)
 
-        val deviceId = "dev_${hexFormat.formatHex(publicBytes).substring(0, 16)}"
-        val publicKeyHex = hexFormat.formatHex(publicBytes)
-        val privateKeyHex = hexFormat.formatHex(privateBytes)
+        val deviceId = "dev_${bytesToHex(publicBytes).substring(0, 16)}"
+        val publicKeyHex = bytesToHex(publicBytes)
+        val privateKeyHex = bytesToHex(privateBytes)
         val fingerprint = computeFingerprint(publicKeyHex)
 
         return DeviceKeyPair(
@@ -162,9 +191,9 @@ class SyncCryptoService {
      * Computes a user-friendly security fingerprint for a device's public key (e.g. BK-4A2B-8C1D).
      */
     fun computeFingerprint(publicKeyHex: String): String {
-        val bytes = hexFormat.parseHex(publicKeyHex)
+        val bytes = hexToBytes(publicKeyHex)
         val digest = MessageDigest.getInstance("SHA-256").digest(bytes)
-        val hex = hexFormat.formatHex(digest).uppercase()
+        val hex = bytesToHex(digest).uppercase()
         return "BK-${hex.substring(0, 4)}-${hex.substring(4, 8)}-${hex.substring(8, 12)}-${hex.substring(12, 16)}"
     }
 
@@ -178,7 +207,7 @@ class SyncCryptoService {
         val mac = Mac.getInstance("HmacSHA256")
         mac.init(SecretKeySpec(syncKey, "HmacSHA256"))
         val hmac = mac.doFinal(envelopeData.toByteArray(Charsets.UTF_8))
-        return hexFormat.formatHex(hmac)
+        return bytesToHex(hmac)
     }
 
     /**
@@ -191,8 +220,8 @@ class SyncCryptoService {
     ): Boolean {
         val expected = signEnvelope(envelopeData, syncKey)
         return MessageDigest.isEqual(
-            hexFormat.parseHex(expected),
-            hexFormat.parseHex(signatureHex),
+            hexToBytes(expected),
+            hexToBytes(signatureHex),
         )
     }
 
@@ -203,7 +232,7 @@ class SyncCryptoService {
      */
     fun generateDeviceKeyPair(deviceName: String = "Unknown Device"): DeviceKeyPairResult {
         val identity = generateDeviceIdentity(deviceName)
-        val publicKeyBytes = hexFormat.parseHex(identity.publicKeyHex)
+        val publicKeyBytes = hexToBytes(identity.publicKeyHex)
         val publicKeyBase64 = b64Encoder.encodeToString(publicKeyBytes)
         return DeviceKeyPairResult(
             deviceId = identity.deviceId,
@@ -220,7 +249,7 @@ class SyncCryptoService {
      */
     fun generateDeviceFingerprint(publicKeyBase64: String): String {
         val publicKeyBytes = b64Decoder.decode(publicKeyBase64)
-        val publicKeyHex = hexFormat.formatHex(publicKeyBytes)
+        val publicKeyHex = bytesToHex(publicKeyBytes)
         return computeFingerprint(publicKeyHex)
     }
 

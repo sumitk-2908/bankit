@@ -1,24 +1,18 @@
 package `in`.bankit.app.ui
 
 import androidx.compose.foundation.background
-import androidx.compose.foundation.clickable
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
-import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
-import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
-import androidx.compose.material3.Button
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
 import androidx.compose.material3.HorizontalDivider
@@ -50,7 +44,6 @@ import `in`.bankit.core.model.Category
 import `in`.bankit.core.model.FinancialInsight
 import `in`.bankit.core.model.InsightSeverity
 import `in`.bankit.core.model.MerchantFrequency
-import `in`.bankit.core.model.Money
 import `in`.bankit.core.model.MonthComparison
 import `in`.bankit.core.model.MonthlyTrend
 import `in`.bankit.core.money.MoneyFormatter
@@ -76,18 +69,20 @@ fun TrendsInsightsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxSize()
-                .padding(16.dp),
+            modifier =
+                Modifier
+                    .fillMaxSize()
+                    .padding(16.dp),
             shape = RoundedCornerShape(24.dp),
             color = MaterialTheme.colorScheme.background,
         ) {
             Column(modifier = Modifier.fillMaxSize()) {
                 // Header
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(20.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(20.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
@@ -157,7 +152,11 @@ private fun OverviewTab(
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
                             Column {
-                                Text("Expenses (${comparison.currentPeriodKey})", style = MaterialTheme.typography.labelSmall, color = Color.Gray)
+                                Text(
+                                    "Expenses (${comparison.currentPeriodKey})",
+                                    style = MaterialTheme.typography.labelSmall,
+                                    color = Color.Gray,
+                                )
                                 CurrencyText(
                                     money = comparison.currentExpense,
                                     isMasked = isMasked,
@@ -171,7 +170,14 @@ private fun OverviewTab(
                                     "$sign${"%.1f".format(comparison.expenseDeltaPercentage)}%",
                                     style = MaterialTheme.typography.bodyMedium,
                                     fontWeight = FontWeight.Bold,
-                                    color = if (comparison.expenseDeltaPercentage > 0) MaterialTheme.colorScheme.negative else MaterialTheme.colorScheme.positive,
+                                    color =
+                                        if (comparison.expenseDeltaPercentage >
+                                            0
+                                        ) {
+                                            MaterialTheme.colorScheme.negative
+                                        } else {
+                                            MaterialTheme.colorScheme.positive
+                                        },
                                 )
                             }
                         }
@@ -299,10 +305,11 @@ private fun CategoriesTab(
                     }
                     LinearProgressIndicator(
                         progress = { fraction },
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .height(6.dp)
-                            .clip(RoundedCornerShape(3.dp)),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .height(6.dp)
+                                .clip(RoundedCornerShape(3.dp)),
                     )
                     Text(
                         "${(fraction * 100).toInt()}% of monthly spending",
@@ -339,16 +346,23 @@ private fun MerchantsTab(
                 colors = CardDefaults.cardColors(containerColor = MaterialTheme.colorScheme.surface),
             ) {
                 Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(16.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(16.dp),
                     horizontalArrangement = Arrangement.SpaceBetween,
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(merch.merchantName, style = MaterialTheme.typography.bodyLarge, fontWeight = FontWeight.SemiBold)
                         Text(
-                            "${merch.transactionCount} transactions • Avg: ${if (isMasked) "••••" else MoneyFormatter.format(merch.averageTicketSize)}",
+                            "${merch.transactionCount} transactions • Avg: ${if (isMasked) {
+                                "••••"
+                            } else {
+                                MoneyFormatter.format(
+                                    merch.averageTicketSize,
+                                )
+                            }}",
                             style = MaterialTheme.typography.bodySmall,
                             color = Color.Gray,
                         )
@@ -383,11 +397,12 @@ private fun InsightsTab(
         verticalArrangement = Arrangement.spacedBy(14.dp),
     ) {
         items(insights, key = { it.id }) { insight ->
-            val containerColor = when (insight.severity) {
-                InsightSeverity.WARNING, InsightSeverity.CRITICAL -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
-                InsightSeverity.POSITIVE -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
-                InsightSeverity.INFO -> MaterialTheme.colorScheme.surfaceVariant
-            }
+            val containerColor =
+                when (insight.severity) {
+                    InsightSeverity.WARNING, InsightSeverity.CRITICAL -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.4f)
+                    InsightSeverity.POSITIVE -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.4f)
+                    InsightSeverity.INFO -> MaterialTheme.colorScheme.surfaceVariant
+                }
 
             Card(
                 modifier = Modifier.fillMaxWidth(),

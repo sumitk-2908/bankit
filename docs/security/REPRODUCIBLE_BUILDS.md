@@ -54,12 +54,12 @@ Compare the resulting hash with the published `release-sha256.txt` in the corres
 
 ### Step 2: Verify APK Signature (Apksigner)
 ```bash
-apksigner verify --verbose --print-certs app-release.apk
+apksigner verify --verbose --print-certs bankit-v0.1.0-alpha01.apk
 ```
-Verify that the signing certificate SHA-256 fingerprint matches the official Bankit release signing key fingerprint published in the repository.
+Verify that the signing certificate SHA-256 fingerprint matches the official Bankit release signing key fingerprint. For full cryptographic key management details, see [KEY_MANAGEMENT.md](KEY_MANAGEMENT.md).
 
 ---
 
 ## 4. Software Bill of Materials (SBOM)
 
-During release builds, an SBOM is generated detailing all included transitive dependencies, licenses, and SHA-256 integrity hashes.
+During release builds, dependency manifests and verification metadata detail all included transitive dependencies, licenses, and SHA-256 integrity hashes.

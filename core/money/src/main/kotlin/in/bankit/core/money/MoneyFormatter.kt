@@ -11,6 +11,7 @@ class MoneyFormatter(
 ) {
     companion object {
         val DEFAULT = MoneyFormatter()
+
         fun format(
             money: Money,
             fractionDigits: Int = 2,

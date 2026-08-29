@@ -1,6 +1,7 @@
 package `in`.bankit.core.database
 
 import androidx.room.withTransaction
+import `in`.bankit.core.model.AaFetchResponse
 import `in`.bankit.core.model.Account
 import `in`.bankit.core.model.AccountCategory
 import `in`.bankit.core.model.AccountType
@@ -8,20 +9,35 @@ import `in`.bankit.core.model.BackupPayload
 import `in`.bankit.core.model.BalanceSnapshot
 import `in`.bankit.core.model.Budget
 import `in`.bankit.core.model.BudgetPeriod
+import `in`.bankit.core.model.Cadence
 import `in`.bankit.core.model.Category
 import `in`.bankit.core.model.CategoryType
+import `in`.bankit.core.model.ConflictResolutionChoice
+import `in`.bankit.core.model.ConflictStatus
+import `in`.bankit.core.model.ConsentArtifact
 import `in`.bankit.core.model.CurrencyCode
+import `in`.bankit.core.model.FinancialInsight
 import `in`.bankit.core.model.Goal
 import `in`.bankit.core.model.GoalStatus
 import `in`.bankit.core.model.ImportRecord
+import `in`.bankit.core.model.ImportRecordStatus
 import `in`.bankit.core.model.ImportSession
 import `in`.bankit.core.model.ImportSessionStatus
+import `in`.bankit.core.model.ImportSourceType
 import `in`.bankit.core.model.LegDirection
 import `in`.bankit.core.model.Merchant
 import `in`.bankit.core.model.Money
 import `in`.bankit.core.model.RawRecord
-import `in`.bankit.core.model.ReconciliationSummary
+import `in`.bankit.core.model.RecurringSeries
+import `in`.bankit.core.model.RecurringStatus
 import `in`.bankit.core.model.Rule
+import `in`.bankit.core.model.Subscription
+import `in`.bankit.core.model.SubscriptionBillingCycle
+import `in`.bankit.core.model.SubscriptionStatus
+import `in`.bankit.core.model.SyncChange
+import `in`.bankit.core.model.SyncConflict
+import `in`.bankit.core.model.SyncDevice
+import `in`.bankit.core.model.SyncTombstone
 import `in`.bankit.core.model.Transaction
 import `in`.bankit.core.model.TransactionLeg
 import `in`.bankit.core.model.TransactionLink
@@ -29,27 +45,6 @@ import `in`.bankit.core.model.TransactionLinkType
 import `in`.bankit.core.model.TransactionSplit
 import `in`.bankit.core.model.TransactionStatus
 import `in`.bankit.core.model.TransactionType
-import `in`.bankit.core.model.Cadence
-import `in`.bankit.core.model.FinancialInsight
-import `in`.bankit.core.model.RecurringSeries
-import `in`.bankit.core.model.RecurringStatus
-import `in`.bankit.core.model.Subscription
-import `in`.bankit.core.model.SubscriptionBillingCycle
-import `in`.bankit.core.model.SubscriptionStatus
-import `in`.bankit.core.model.ConsentArtifact
-import `in`.bankit.core.model.ConsentStatus
-import `in`.bankit.core.model.AaFetchResponse
-import `in`.bankit.core.model.SyncDevice
-import `in`.bankit.core.model.DeviceTrustState
-import `in`.bankit.core.model.SyncChange
-import `in`.bankit.core.model.SyncOperationType
-import `in`.bankit.core.model.SyncTombstone
-import `in`.bankit.core.model.SyncConflict
-import `in`.bankit.core.model.ConflictType
-import `in`.bankit.core.model.ConflictStatus
-import `in`.bankit.core.model.ConflictResolutionChoice
-import `in`.bankit.core.model.ImportSourceType
-import `in`.bankit.core.model.ImportRecordStatus
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.map
 import kotlinx.serialization.encodeToString
@@ -195,7 +190,34 @@ class FinanceRepository(
         db.withTransaction {
             val tx = db.transactionDao().getTransactionById(id)
             if (tx != null) {
+                val legs = db.transactionDao().getLegsForTransaction(id)
+                for (leg in legs) {
+                    val acc = db.accountDao().getAccountById(leg.accountId)
+                    if (acc != null) {
+                        val currentBal = acc.currentBalanceMinor
+                        val isDebit = leg.direction == LegDirection.DEBIT.name
+                        val newBal =
+                            when (AccountCategory.valueOf(acc.category)) {
+                                AccountCategory.ASSET -> {
+                                    if (isDebit) {
+                                        currentBal + leg.amountMinor
+                                    } else {
+                                        currentBal - leg.amountMinor
+                                    }
+                                }
+                                AccountCategory.LIABILITY -> {
+                                    if (isDebit) {
+                                        currentBal - leg.amountMinor
+                                    } else {
+                                        currentBal + leg.amountMinor
+                                    }
+                                }
+                            }
+                        db.accountDao().updateBalance(acc.id, newBal)
+                    }
+                }
                 db.transactionDao().deleteTransaction(id)
+                db.analyticsCacheDao().clearAllCache()
             }
         }
     }
@@ -352,10 +374,11 @@ class FinanceRepository(
             for (record in importRecords) {
                 val txId = record.canonicalTransactionId ?: continue
                 val tx = db.transactionDao().getTransactionById(txId) ?: continue
-                val legsCursor = db.openHelper.readableDatabase.query(
-                    "SELECT * FROM transaction_legs WHERE transactionId = ?",
-                    arrayOf(txId),
-                )
+                val legsCursor =
+                    db.openHelper.readableDatabase.query(
+                        "SELECT * FROM transaction_legs WHERE transactionId = ?",
+                        arrayOf(txId),
+                    )
                 while (legsCursor.moveToNext()) {
                     val accId = legsCursor.getString(legsCursor.getColumnIndexOrThrow("accountId"))
                     val amountMinor = legsCursor.getLong(legsCursor.getColumnIndexOrThrow("amountMinor"))
@@ -363,14 +386,15 @@ class FinanceRepository(
                     val acc = db.accountDao().getAccountById(accId)
                     if (acc != null) {
                         val currentBal = acc.currentBalanceMinor
-                        val revertedBal = when (AccountCategory.valueOf(acc.category)) {
-                            AccountCategory.ASSET -> {
-                                if (dir == LegDirection.DEBIT) currentBal + amountMinor else currentBal - amountMinor
+                        val revertedBal =
+                            when (AccountCategory.valueOf(acc.category)) {
+                                AccountCategory.ASSET -> {
+                                    if (dir == LegDirection.DEBIT) currentBal + amountMinor else currentBal - amountMinor
+                                }
+                                AccountCategory.LIABILITY -> {
+                                    if (dir == LegDirection.DEBIT) currentBal - amountMinor else currentBal + amountMinor
+                                }
                             }
-                            AccountCategory.LIABILITY -> {
-                                if (dir == LegDirection.DEBIT) currentBal - amountMinor else currentBal + amountMinor
-                            }
-                        }
                         db.accountDao().updateBalance(acc.id, revertedBal)
                     }
                 }
@@ -420,7 +444,10 @@ class FinanceRepository(
         db.recurringSeriesDao().insert(series.toEntity())
     }
 
-    suspend fun updateRecurringSeriesStatus(id: String, status: RecurringStatus) {
+    suspend fun updateRecurringSeriesStatus(
+        id: String,
+        status: RecurringStatus,
+    ) {
         val db = requireDb()
         db.recurringSeriesDao().updateStatus(id, status.name)
     }
@@ -445,7 +472,10 @@ class FinanceRepository(
         db.subscriptionDao().insert(subscription.toEntity())
     }
 
-    suspend fun updateSubscriptionStatus(id: String, status: SubscriptionStatus) {
+    suspend fun updateSubscriptionStatus(
+        id: String,
+        status: SubscriptionStatus,
+    ) {
         val db = requireDb()
         db.subscriptionDao().updateStatus(id, status.name)
     }
@@ -462,8 +492,7 @@ class FinanceRepository(
     fun getAllInsights(): Flow<List<FinancialInsight>> =
         requireDb().insightDao().getAllInsights().map { list -> list.map { it.toDomain() } }
 
-    suspend fun getDismissedInsightIds(): Set<String> =
-        requireDb().insightDao().getDismissedInsightIds().toSet()
+    suspend fun getDismissedInsightIds(): Set<String> = requireDb().insightDao().getDismissedInsightIds().toSet()
 
     suspend fun saveInsight(insight: FinancialInsight) {
         val db = requireDb()
@@ -752,8 +781,24 @@ class FinanceRepository(
             val accJson = cursor.getString(cursor.getColumnIndexOrThrow("accountIdsJson"))
             val catIds = runCatching { json.decodeFromString<List<String>>(catJson) }.getOrDefault(emptyList())
             val accIds = runCatching { json.decodeFromString<List<String>>(accJson) }.getOrDefault(emptyList())
-            val start = if (cursor.isNull(cursor.getColumnIndexOrThrow("startDateEpochMillis"))) null else cursor.getLong(cursor.getColumnIndexOrThrow("startDateEpochMillis"))
-            val end = if (cursor.isNull(cursor.getColumnIndexOrThrow("endDateEpochMillis"))) null else cursor.getLong(cursor.getColumnIndexOrThrow("endDateEpochMillis"))
+            val start =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("startDateEpochMillis"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getLong(cursor.getColumnIndexOrThrow("startDateEpochMillis"))
+                }
+            val end =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("endDateEpochMillis"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getLong(cursor.getColumnIndexOrThrow("endDateEpochMillis"))
+                }
             val rollover = cursor.getInt(cursor.getColumnIndexOrThrow("rolloverEnabled")) != 0
             list.add(Budget(id, name, amt, period, catIds, accIds, start, end, rollover))
         }
@@ -770,11 +815,43 @@ class FinanceRepository(
             val curr = CurrencyCode.of(cursor.getString(cursor.getColumnIndexOrThrow("currency")))
             val targetAmt = Money(cursor.getLong(cursor.getColumnIndexOrThrow("targetAmountMinor")), curr)
             val currentAmt = Money(cursor.getLong(cursor.getColumnIndexOrThrow("currentAmountMinor")), curr)
-            val targetDate = if (cursor.isNull(cursor.getColumnIndexOrThrow("targetDateEpochMillis"))) null else cursor.getLong(cursor.getColumnIndexOrThrow("targetDateEpochMillis"))
-            val linkedAcc = if (cursor.isNull(cursor.getColumnIndexOrThrow("linkedAccountId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("linkedAccountId"))
-            val linkedCat = if (cursor.isNull(cursor.getColumnIndexOrThrow("linkedCategoryId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("linkedCategoryId"))
+            val targetDate =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("targetDateEpochMillis"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getLong(cursor.getColumnIndexOrThrow("targetDateEpochMillis"))
+                }
+            val linkedAcc =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("linkedAccountId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("linkedAccountId"))
+                }
+            val linkedCat =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("linkedCategoryId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("linkedCategoryId"))
+                }
             val status = GoalStatus.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("status")))
-            val notes = if (cursor.isNull(cursor.getColumnIndexOrThrow("notes"))) null else cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+            val notes =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("notes"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+                }
             list.add(Goal(id, name, targetAmt, currentAmt, targetDate, linkedAcc, linkedCat, status, notes))
         }
         cursor.close()
@@ -790,7 +867,15 @@ class FinanceRepository(
             val ts = cursor.getLong(cursor.getColumnIndexOrThrow("timestampEpochMillis"))
             val curr = CurrencyCode.of(cursor.getString(cursor.getColumnIndexOrThrow("currency")))
             val bal = Money(cursor.getLong(cursor.getColumnIndexOrThrow("balanceMinor")), curr)
-            val notes = if (cursor.isNull(cursor.getColumnIndexOrThrow("notes"))) null else cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+            val notes =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("notes"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+                }
             val source = cursor.getString(cursor.getColumnIndexOrThrow("source"))
             list.add(BalanceSnapshot(id, accId, ts, bal, notes, source))
         }
@@ -822,7 +907,12 @@ class FinanceRepository(
             val isEnabled = cursor.getInt(cursor.getColumnIndexOrThrow("isEnabled")) != 0
             val condJson = cursor.getString(cursor.getColumnIndexOrThrow("conditionsJson"))
             val actJson = cursor.getString(cursor.getColumnIndexOrThrow("actionsJson"))
-            val conds = runCatching { json.decodeFromString<List<`in`.bankit.core.model.RuleCondition>>(condJson) }.getOrDefault(emptyList())
+            val conds =
+                runCatching {
+                    json.decodeFromString<List<`in`.bankit.core.model.RuleCondition>>(
+                        condJson,
+                    )
+                }.getOrDefault(emptyList())
             val acts = runCatching { json.decodeFromString<List<`in`.bankit.core.model.RuleAction>>(actJson) }.getOrDefault(emptyList())
             list.add(Rule(id, name, priority, isEnabled, conds, acts))
         }
@@ -843,15 +933,66 @@ class FinanceRepository(
             val tolMinor = cursor.getLong(cursor.getColumnIndexOrThrow("toleranceMinor"))
             val nextDate = cursor.getLong(cursor.getColumnIndexOrThrow("nextExpectedDateEpochMillis"))
             val lastOcc = cursor.getLong(cursor.getColumnIndexOrThrow("lastOccurredEpochMillis"))
-            val catId = if (cursor.isNull(cursor.getColumnIndexOrThrow("categoryId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("categoryId"))
-            val merchId = if (cursor.isNull(cursor.getColumnIndexOrThrow("merchantId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("merchantId"))
-            val accId = if (cursor.isNull(cursor.getColumnIndexOrThrow("accountId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("accountId"))
+            val catId =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("categoryId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("categoryId"))
+                }
+            val merchId =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("merchantId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("merchantId"))
+                }
+            val accId =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("accountId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("accountId"))
+                }
             val status = RecurringStatus.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("status")))
             val conf = cursor.getDouble(cursor.getColumnIndexOrThrow("confidenceScore"))
-            val notes = if (cursor.isNull(cursor.getColumnIndexOrThrow("notes"))) null else cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+            val notes =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("notes"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+                }
             val intervalDays = cursor.getInt(cursor.getColumnIndexOrThrow("intervalDays"))
             val occCount = cursor.getInt(cursor.getColumnIndexOrThrow("occurrenceCount"))
-            list.add(RecurringSeries(id, name, cadence, expAmt, tolDays, tolMinor, nextDate, lastOcc, catId, merchId, accId, status, conf, notes, intervalDays, occCount))
+            list.add(
+                RecurringSeries(
+                    id,
+                    name,
+                    cadence,
+                    expAmt,
+                    tolDays,
+                    tolMinor,
+                    nextDate,
+                    lastOcc,
+                    catId,
+                    merchId,
+                    accId,
+                    status,
+                    conf,
+                    notes,
+                    intervalDays,
+                    occCount,
+                ),
+            )
         }
         cursor.close()
         return list
@@ -863,9 +1004,33 @@ class FinanceRepository(
         while (cursor.moveToNext()) {
             val id = cursor.getString(cursor.getColumnIndexOrThrow("id"))
             val name = cursor.getString(cursor.getColumnIndexOrThrow("name"))
-            val merchId = if (cursor.isNull(cursor.getColumnIndexOrThrow("merchantId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("merchantId"))
-            val accId = if (cursor.isNull(cursor.getColumnIndexOrThrow("accountId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("accountId"))
-            val catId = if (cursor.isNull(cursor.getColumnIndexOrThrow("categoryId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("categoryId"))
+            val merchId =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("merchantId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("merchantId"))
+                }
+            val accId =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("accountId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("accountId"))
+                }
+            val catId =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("categoryId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("categoryId"))
+                }
             val cycle = SubscriptionBillingCycle.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("billingCycle")))
             val curr = CurrencyCode.of(cursor.getString(cursor.getColumnIndexOrThrow("currency")))
             val amt = Money(cursor.getLong(cursor.getColumnIndexOrThrow("amountMinor")), curr)
@@ -873,7 +1038,15 @@ class FinanceRepository(
             val status = SubscriptionStatus.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("status")))
             val conf = cursor.getDouble(cursor.getColumnIndexOrThrow("confidenceScore"))
             val remDays = cursor.getInt(cursor.getColumnIndexOrThrow("reminderDaysBefore"))
-            val notes = if (cursor.isNull(cursor.getColumnIndexOrThrow("notes"))) null else cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+            val notes =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("notes"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("notes"))
+                }
             list.add(Subscription(id, name, merchId, accId, catId, cycle, amt, nextDate, status, conf, remDays, notes))
         }
         cursor.close()
@@ -885,20 +1058,44 @@ class FinanceRepository(
         val cursor = db.openHelper.readableDatabase.query("SELECT * FROM insight_states")
         while (cursor.moveToNext()) {
             val id = cursor.getString(cursor.getColumnIndexOrThrow("id"))
-            val type = `in`.bankit.core.model.InsightType.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("type")))
+            val type =
+                `in`.bankit.core.model.InsightType
+                    .valueOf(cursor.getString(cursor.getColumnIndexOrThrow("type")))
             val title = cursor.getString(cursor.getColumnIndexOrThrow("title"))
             val message = cursor.getString(cursor.getColumnIndexOrThrow("message"))
             val explanation = cursor.getString(cursor.getColumnIndexOrThrow("explanation"))
             val basisJson = cursor.getString(cursor.getColumnIndexOrThrow("basisJson"))
-            val basis = runCatching { json.decodeFromString<`in`.bankit.core.model.InsightBasis>(basisJson) }
-                .getOrDefault(`in`.bankit.core.model.InsightBasis("N/A", "N/A"))
-            val severity = `in`.bankit.core.model.InsightSeverity.valueOf(cursor.getString(cursor.getColumnIndexOrThrow("severity")))
+            val basis =
+                runCatching { json.decodeFromString<`in`.bankit.core.model.InsightBasis>(basisJson) }
+                    .getOrDefault(
+                        `in`.bankit.core.model
+                            .InsightBasis("N/A", "N/A"),
+                    )
+            val severity =
+                `in`.bankit.core.model.InsightSeverity
+                    .valueOf(cursor.getString(cursor.getColumnIndexOrThrow("severity")))
             val conf = cursor.getDouble(cursor.getColumnIndexOrThrow("confidenceScore"))
             val isDis = cursor.getInt(cursor.getColumnIndexOrThrow("isDismissed")) != 0
             val isAct = cursor.getInt(cursor.getColumnIndexOrThrow("isActioned")) != 0
             val created = cursor.getLong(cursor.getColumnIndexOrThrow("createdAtEpochMillis"))
-            val target = if (cursor.isNull(cursor.getColumnIndexOrThrow("targetEntityId"))) null else cursor.getString(cursor.getColumnIndexOrThrow("targetEntityId"))
-            val action = if (cursor.isNull(cursor.getColumnIndexOrThrow("actionLabel"))) null else cursor.getString(cursor.getColumnIndexOrThrow("actionLabel"))
+            val target =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("targetEntityId"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("targetEntityId"))
+                }
+            val action =
+                if (cursor.isNull(
+                        cursor.getColumnIndexOrThrow("actionLabel"),
+                    )
+                ) {
+                    null
+                } else {
+                    cursor.getString(cursor.getColumnIndexOrThrow("actionLabel"))
+                }
             list.add(FinancialInsight(id, type, title, message, explanation, basis, severity, conf, isDis, isAct, created, target, action))
         }
         cursor.close()
@@ -917,7 +1114,11 @@ class FinanceRepository(
         for (tx in txs) {
             val dateStr = sdf.format(java.util.Date(tx.timestampEpochMillis))
             val catName = tx.categoryId?.let { categoriesMap[it] } ?: "Uncategorized"
-            val accName = tx.legs.firstOrNull()?.accountId?.let { accountsMap[it] } ?: "Unknown"
+            val accName =
+                tx.legs
+                    .firstOrNull()
+                    ?.accountId
+                    ?.let { accountsMap[it] } ?: "Unknown"
             val formattedAmount = (tx.amount.minorUnits.toDouble() / 100.0).toString()
             sb.append(sanitizeCsvField(tx.id)).append(",")
             sb.append(sanitizeCsvField(dateStr)).append(",")
@@ -940,21 +1141,17 @@ class FinanceRepository(
 
     // --- Phase 6: Account Aggregator & Consent Management ---
 
-    fun getAllConsents(): Flow<List<ConsentArtifact>> {
-        return requireDb().consentArtifactDao().getAllConsents().map { list ->
+    fun getAllConsents(): Flow<List<ConsentArtifact>> =
+        requireDb().consentArtifactDao().getAllConsents().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
-    fun getActiveConsents(): Flow<List<ConsentArtifact>> {
-        return requireDb().consentArtifactDao().getActiveConsents().map { list ->
+    fun getActiveConsents(): Flow<List<ConsentArtifact>> =
+        requireDb().consentArtifactDao().getActiveConsents().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
-    suspend fun getConsentById(id: String): ConsentArtifact? {
-        return requireDb().consentArtifactDao().getConsentById(id)?.toDomain()
-    }
+    suspend fun getConsentById(id: String): ConsentArtifact? = requireDb().consentArtifactDao().getConsentById(id)?.toDomain()
 
     suspend fun createConsent(consent: ConsentArtifact) {
         requireDb().consentArtifactDao().insert(consent.toEntity())
@@ -992,49 +1189,55 @@ class FinanceRepository(
         }
 
         val sessionId = UUID.randomUUID().toString()
-        val session = ImportSessionEntity(
-            id = sessionId,
-            sourceId = sourceId,
-            startedAtEpochMillis = System.currentTimeMillis(),
-            completedAtEpochMillis = System.currentTimeMillis(),
-            status = ImportSessionStatus.COMPLETED.name,
-            fileHash = "fetch_${response.fetchId}",
-            totalRecords = response.accounts.sumOf { it.transactions.size },
-            importedCount = 0,
-            duplicateCount = 0,
-            errorCount = 0,
-            parserVersion = 1,
-            errorMessage = response.errorMessage,
-        )
+        val session =
+            ImportSessionEntity(
+                id = sessionId,
+                sourceId = sourceId,
+                startedAtEpochMillis = System.currentTimeMillis(),
+                completedAtEpochMillis = System.currentTimeMillis(),
+                status = ImportSessionStatus.COMPLETED.name,
+                fileHash = "fetch_${response.fetchId}",
+                totalRecords = response.accounts.sumOf { it.transactions.size },
+                importedCount = 0,
+                duplicateCount = 0,
+                errorCount = 0,
+                parserVersion = 1,
+                errorMessage = response.errorMessage,
+            )
         db.importDao().insertSession(session)
 
         db.withTransaction {
             val allAccounts = db.accountDao().getActiveAccountsSync()
             for (accData in response.accounts) {
-                var targetAccount: AccountEntity? = allAccounts.find {
-                    it.name.contains(accData.maskedAccountNumber, ignoreCase = true) ||
-                        (it.institutionName?.equals(accData.institutionName, ignoreCase = true) == true &&
-                            it.name.contains(accData.maskedAccountNumber.takeLast(4)))
-                }
+                var targetAccount: AccountEntity? =
+                    allAccounts.find {
+                        it.name.contains(accData.maskedAccountNumber, ignoreCase = true) ||
+                            (
+                                it.institutionName?.equals(accData.institutionName, ignoreCase = true) == true &&
+                                    it.name.contains(accData.maskedAccountNumber.takeLast(4))
+                            )
+                    }
 
                 if (targetAccount == null) {
                     val newAccId = "acc_${UUID.randomUUID().toString().take(8)}"
-                    val newAccType = when (accData.accountType.uppercase()) {
-                        "CREDIT_CARD" -> AccountType.CREDIT_CARD
-                        "CURRENT" -> AccountType.CHECKING
-                        else -> AccountType.SAVINGS
-                    }
+                    val newAccType =
+                        when (accData.accountType.uppercase()) {
+                            "CREDIT_CARD" -> AccountType.CREDIT_CARD
+                            "CURRENT" -> AccountType.CHECKING
+                            else -> AccountType.SAVINGS
+                        }
                     val newAccCategory = if (newAccType == AccountType.CREDIT_CARD) AccountCategory.LIABILITY else AccountCategory.ASSET
-                    val newAccount = Account(
-                        id = newAccId,
-                        name = "${accData.institutionName} ${accData.maskedAccountNumber}",
-                        type = newAccType,
-                        category = newAccCategory,
-                        currency = CurrencyCode.of(accData.currency),
-                        openingBalance = Money(accData.currentBalanceMinor, CurrencyCode.of(accData.currency)),
-                        currentBalance = Money(accData.currentBalanceMinor, CurrencyCode.of(accData.currency)),
-                        institutionName = accData.institutionName,
-                    )
+                    val newAccount =
+                        Account(
+                            id = newAccId,
+                            name = "${accData.institutionName} ${accData.maskedAccountNumber}",
+                            type = newAccType,
+                            category = newAccCategory,
+                            currency = CurrencyCode.of(accData.currency),
+                            openingBalance = Money(accData.currentBalanceMinor, CurrencyCode.of(accData.currency)),
+                            currentBalance = Money(accData.currentBalanceMinor, CurrencyCode.of(accData.currency)),
+                            institutionName = accData.institutionName,
+                        )
                     db.accountDao().insert(newAccount.toEntity())
                     targetAccount = newAccount.toEntity()
                 }
@@ -1042,7 +1245,9 @@ class FinanceRepository(
                 val resolvedAccount = targetAccount
 
                 for (txData in accData.transactions) {
-                    val fingerprint = "aa_${accData.maskedAccountNumber}_${txData.transactionRef}_${txData.timestampEpochMillis}_${txData.amountMinor}"
+                    val fingerprint =
+                        "aa_${accData.maskedAccountNumber}_${txData.transactionRef}_" +
+                            "${txData.timestampEpochMillis}_${txData.amountMinor}"
                     val existing = db.importDao().getRecordByFingerprint(fingerprint)
                     val rawRecordId = UUID.randomUUID().toString()
 
@@ -1080,26 +1285,28 @@ class FinanceRepository(
                         val txId = UUID.randomUUID().toString()
                         val legId = UUID.randomUUID().toString()
 
-                        val canonicalTx = TransactionEntity(
-                            id = txId,
-                            timestampEpochMillis = txData.timestampEpochMillis,
-                            description = txData.narration,
-                            amountMinor = txData.amountMinor,
-                            currency = txData.currency,
-                            type = txType.name,
-                            status = TransactionStatus.COMPLETED.name,
-                            categoryId = null,
-                            merchantId = null,
-                            notes = "Imported via AA [Ref: ${txData.transactionRef}]",
-                        )
-                        val canonicalLeg = TransactionLegEntity(
-                            id = legId,
-                            transactionId = txId,
-                            accountId = resolvedAccount.id,
-                            amountMinor = txData.amountMinor,
-                            currency = txData.currency,
-                            direction = legDir.name,
-                        )
+                        val canonicalTx =
+                            TransactionEntity(
+                                id = txId,
+                                timestampEpochMillis = txData.timestampEpochMillis,
+                                description = txData.narration,
+                                amountMinor = txData.amountMinor,
+                                currency = txData.currency,
+                                type = txType.name,
+                                status = TransactionStatus.COMPLETED.name,
+                                categoryId = null,
+                                merchantId = null,
+                                notes = "Imported via AA [Ref: ${txData.transactionRef}]",
+                            )
+                        val canonicalLeg =
+                            TransactionLegEntity(
+                                id = legId,
+                                transactionId = txId,
+                                accountId = resolvedAccount.id,
+                                amountMinor = txData.amountMinor,
+                                currency = txData.currency,
+                                direction = legDir.name,
+                            )
 
                         db.transactionDao().insertTransaction(canonicalTx)
                         db.transactionDao().insertLegs(listOf(canonicalLeg))
@@ -1137,21 +1344,17 @@ class FinanceRepository(
 
     // --- Phase 6: E2EE Sync Protocol Management ---
 
-    fun getAllSyncDevices(): Flow<List<SyncDevice>> {
-        return requireDb().syncDeviceDao().getAllDevices().map { list ->
+    fun getAllSyncDevices(): Flow<List<SyncDevice>> =
+        requireDb().syncDeviceDao().getAllDevices().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
-    fun getActiveSyncDevices(): Flow<List<SyncDevice>> {
-        return requireDb().syncDeviceDao().getActiveDevices().map { list ->
+    fun getActiveSyncDevices(): Flow<List<SyncDevice>> =
+        requireDb().syncDeviceDao().getActiveDevices().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
-    suspend fun getSyncDeviceById(deviceId: String): SyncDevice? {
-        return requireDb().syncDeviceDao().getDeviceById(deviceId)?.toDomain()
-    }
+    suspend fun getSyncDeviceById(deviceId: String): SyncDevice? = requireDb().syncDeviceDao().getDeviceById(deviceId)?.toDomain()
 
     suspend fun registerSyncDevice(device: SyncDevice) {
         requireDb().syncDeviceDao().insert(device.toEntity())
@@ -1161,19 +1364,22 @@ class FinanceRepository(
         requireDb().syncDeviceDao().revokeDevice(deviceId)
     }
 
-    suspend fun updateDeviceLastSeen(deviceId: String, lastSeenEpochMillis: Long) {
+    suspend fun updateDeviceLastSeen(
+        deviceId: String,
+        lastSeenEpochMillis: Long,
+    ) {
         requireDb().syncDeviceDao().updateLastSeen(deviceId, lastSeenEpochMillis)
     }
 
-    fun getUnacknowledgedChanges(): Flow<List<SyncChange>> {
-        return requireDb().syncChangeDao().getUnacknowledgedChanges().map { list ->
+    fun getUnacknowledgedChanges(): Flow<List<SyncChange>> =
+        requireDb().syncChangeDao().getUnacknowledgedChanges().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
-    suspend fun getChangesAfterSeq(changeSeq: Long): List<SyncChange> {
-        return requireDb().syncChangeDao().getChangesAfterSeq(changeSeq).map { it.toDomain() }
-    }
+    suspend fun getChangesAfterSeq(changeSeq: Long): List<SyncChange> =
+        requireDb().syncChangeDao().getChangesAfterSeq(changeSeq).map {
+            it.toDomain()
+        }
 
     suspend fun recordSyncChange(change: SyncChange) {
         requireDb().syncChangeDao().insert(change.toEntity())
@@ -1185,35 +1391,34 @@ class FinanceRepository(
         }
     }
 
-    fun getAllSyncTombstones(): Flow<List<SyncTombstone>> {
-        return requireDb().syncTombstoneDao().getAllTombstones().map { list ->
+    fun getAllSyncTombstones(): Flow<List<SyncTombstone>> =
+        requireDb().syncTombstoneDao().getAllTombstones().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
-    suspend fun getTombstonesAfterSeq(syncSeq: Long): List<SyncTombstone> {
-        return requireDb().syncTombstoneDao().getTombstonesAfterSeq(syncSeq).map { it.toDomain() }
-    }
+    suspend fun getTombstonesAfterSeq(syncSeq: Long): List<SyncTombstone> =
+        requireDb().syncTombstoneDao().getTombstonesAfterSeq(syncSeq).map {
+            it.toDomain()
+        }
 
     suspend fun recordSyncTombstone(tombstone: SyncTombstone) {
         requireDb().syncTombstoneDao().insert(tombstone.toEntity())
     }
 
-    suspend fun isEntityTombstoned(entityType: String, entityId: String): Boolean {
-        return requireDb().syncTombstoneDao().isTombstoned(entityType, entityId) > 0
-    }
+    suspend fun isEntityTombstoned(
+        entityType: String,
+        entityId: String,
+    ): Boolean = requireDb().syncTombstoneDao().isTombstoned(entityType, entityId) > 0
 
-    fun getPendingSyncConflicts(): Flow<List<SyncConflict>> {
-        return requireDb().syncConflictDao().getPendingConflicts().map { list ->
+    fun getPendingSyncConflicts(): Flow<List<SyncConflict>> =
+        requireDb().syncConflictDao().getPendingConflicts().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
-    fun getAllSyncConflicts(): Flow<List<SyncConflict>> {
-        return requireDb().syncConflictDao().getAllConflicts().map { list ->
+    fun getAllSyncConflicts(): Flow<List<SyncConflict>> =
+        requireDb().syncConflictDao().getAllConflicts().map { list ->
             list.map { it.toDomain() }
         }
-    }
 
     suspend fun recordSyncConflict(conflict: SyncConflict) {
         requireDb().syncConflictDao().insert(conflict.toEntity())
@@ -1224,11 +1429,12 @@ class FinanceRepository(
         choice: ConflictResolutionChoice,
     ) {
         val now = System.currentTimeMillis()
-        val status = when (choice) {
-            ConflictResolutionChoice.KEEP_LOCAL -> ConflictStatus.RESOLVED_LOCAL
-            ConflictResolutionChoice.ACCEPT_REMOTE -> ConflictStatus.RESOLVED_REMOTE
-            ConflictResolutionChoice.MERGE -> ConflictStatus.RESOLVED_MERGE
-        }
+        val status =
+            when (choice) {
+                ConflictResolutionChoice.KEEP_LOCAL -> ConflictStatus.RESOLVED_LOCAL
+                ConflictResolutionChoice.ACCEPT_REMOTE -> ConflictStatus.RESOLVED_REMOTE
+                ConflictResolutionChoice.MERGE -> ConflictStatus.RESOLVED_MERGE
+            }
         requireDb().syncConflictDao().resolveConflict(
             id = conflictId,
             status = status.name,
@@ -1241,9 +1447,15 @@ class FinanceRepository(
         fun sanitizeCsvField(value: String): String {
             if (value.isEmpty()) return ""
             val firstChar = value[0]
-            val needsEscape = firstChar == '=' || firstChar == '+' ||
-                (firstChar == '-' && !value.matches(Regex("^-[0-9.,]+$"))) ||
-                firstChar == '@' || firstChar == '\t' || firstChar == '\r' || firstChar == '|' || firstChar == '%'
+            val needsEscape =
+                firstChar == '=' ||
+                    firstChar == '+' ||
+                    (firstChar == '-' && !value.matches(Regex("^-[0-9.,]+$"))) ||
+                    firstChar == '@' ||
+                    firstChar == '\t' ||
+                    firstChar == '\r' ||
+                    firstChar == '|' ||
+                    firstChar == '%'
             val safeValue = if (needsEscape) "'$value" else value
             return if (safeValue.contains(",") || safeValue.contains("\"") || safeValue.contains("\n") || safeValue.contains("\r")) {
                 "\"${safeValue.replace("\"", "\"\"")}\""
@@ -1253,4 +1465,3 @@ class FinanceRepository(
         }
     }
 }
-

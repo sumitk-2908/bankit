@@ -35,8 +35,8 @@ fun AccountsScreen(
     accounts: List<Account>,
     isMasked: Boolean,
     onAddAccountClick: () -> Unit,
-    onReconcileClick: (Account) -> Unit = {},
     modifier: Modifier = Modifier,
+    onReconcileClick: (Account) -> Unit = {},
 ) {
     val assetAccounts = accounts.filter { it.category == AccountCategory.ASSET }
     val liabilityAccounts = accounts.filter { it.category == AccountCategory.LIABILITY }

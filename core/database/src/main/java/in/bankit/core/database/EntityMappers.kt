@@ -8,12 +8,25 @@ import `in`.bankit.core.model.Budget
 import `in`.bankit.core.model.BudgetPeriod
 import `in`.bankit.core.model.Category
 import `in`.bankit.core.model.CategoryType
+import `in`.bankit.core.model.ConflictResolutionChoice
+import `in`.bankit.core.model.ConflictStatus
+import `in`.bankit.core.model.ConflictType
+import `in`.bankit.core.model.ConsentArtifact
+import `in`.bankit.core.model.ConsentStatus
 import `in`.bankit.core.model.CurrencyCode
+import `in`.bankit.core.model.DeviceTrustState
+import `in`.bankit.core.model.FetchType
+import `in`.bankit.core.model.FrequencyUnit
 import `in`.bankit.core.model.Goal
 import `in`.bankit.core.model.GoalStatus
 import `in`.bankit.core.model.LegDirection
 import `in`.bankit.core.model.Merchant
 import `in`.bankit.core.model.Money
+import `in`.bankit.core.model.SyncChange
+import `in`.bankit.core.model.SyncConflict
+import `in`.bankit.core.model.SyncDevice
+import `in`.bankit.core.model.SyncOperationType
+import `in`.bankit.core.model.SyncTombstone
 import `in`.bankit.core.model.Transaction
 import `in`.bankit.core.model.TransactionLeg
 import `in`.bankit.core.model.TransactionLink
@@ -21,19 +34,6 @@ import `in`.bankit.core.model.TransactionLinkType
 import `in`.bankit.core.model.TransactionSplit
 import `in`.bankit.core.model.TransactionStatus
 import `in`.bankit.core.model.TransactionType
-import `in`.bankit.core.model.ConsentArtifact
-import `in`.bankit.core.model.ConsentStatus
-import `in`.bankit.core.model.FetchType
-import `in`.bankit.core.model.FrequencyUnit
-import `in`.bankit.core.model.SyncDevice
-import `in`.bankit.core.model.DeviceTrustState
-import `in`.bankit.core.model.SyncChange
-import `in`.bankit.core.model.SyncOperationType
-import `in`.bankit.core.model.SyncTombstone
-import `in`.bankit.core.model.SyncConflict
-import `in`.bankit.core.model.ConflictType
-import `in`.bankit.core.model.ConflictStatus
-import `in`.bankit.core.model.ConflictResolutionChoice
 import kotlinx.serialization.encodeToString
 import kotlinx.serialization.json.Json
 
@@ -283,7 +283,9 @@ fun ImportSourceEntity.toDomain(): `in`.bankit.core.model.ImportSource =
     `in`.bankit.core.model.ImportSource(
         id = id,
         name = name,
-        type = `in`.bankit.core.model.ImportSourceType.valueOf(type),
+        type =
+            `in`.bankit.core.model.ImportSourceType
+                .valueOf(type),
         institutionName = institutionName,
         accountNumberMasked = accountNumberMasked,
         configJson = configJson,
@@ -309,7 +311,9 @@ fun ImportSessionEntity.toDomain(): `in`.bankit.core.model.ImportSession =
         sourceId = sourceId,
         startedAtEpochMillis = startedAtEpochMillis,
         completedAtEpochMillis = completedAtEpochMillis,
-        status = `in`.bankit.core.model.ImportSessionStatus.valueOf(status),
+        status =
+            `in`.bankit.core.model.ImportSessionStatus
+                .valueOf(status),
         fileHash = fileHash,
         totalRecords = totalRecords,
         importedCount = importedCount,
@@ -339,7 +343,9 @@ fun RawRecordEntity.toDomain(): `in`.bankit.core.model.RawRecord =
     `in`.bankit.core.model.RawRecord(
         id = id,
         sessionId = sessionId,
-        sourceType = `in`.bankit.core.model.ImportSourceType.valueOf(sourceType),
+        sourceType =
+            `in`.bankit.core.model.ImportSourceType
+                .valueOf(sourceType),
         sourceReference = sourceReference,
         rawPayload = rawPayload,
         parserVersion = parserVersion,
@@ -365,7 +371,9 @@ fun ImportRecordEntity.toDomain(): `in`.bankit.core.model.ImportRecord =
         sessionId = sessionId,
         rawRecordId = rawRecordId,
         canonicalTransactionId = canonicalTransactionId,
-        status = `in`.bankit.core.model.ImportRecordStatus.valueOf(status),
+        status =
+            `in`.bankit.core.model.ImportRecordStatus
+                .valueOf(status),
         matchReason = matchReason,
         matchScore = matchScore,
         fingerprint = fingerprint,
@@ -420,7 +428,9 @@ fun RecurringSeriesEntity.toDomain(): `in`.bankit.core.model.RecurringSeries =
     `in`.bankit.core.model.RecurringSeries(
         id = id,
         name = name,
-        cadence = `in`.bankit.core.model.Cadence.valueOf(cadence),
+        cadence =
+            `in`.bankit.core.model.Cadence
+                .valueOf(cadence),
         expectedAmount = Money(expectedAmountMinor, CurrencyCode.of(currency)),
         toleranceDays = toleranceDays,
         toleranceMinor = toleranceMinor,
@@ -429,7 +439,9 @@ fun RecurringSeriesEntity.toDomain(): `in`.bankit.core.model.RecurringSeries =
         categoryId = categoryId,
         merchantId = merchantId,
         accountId = accountId,
-        status = `in`.bankit.core.model.RecurringStatus.valueOf(status),
+        status =
+            `in`.bankit.core.model.RecurringStatus
+                .valueOf(status),
         confidenceScore = confidenceScore,
         notes = notes,
         intervalDays = intervalDays,
@@ -464,10 +476,14 @@ fun SubscriptionEntity.toDomain(): `in`.bankit.core.model.Subscription =
         merchantId = merchantId,
         accountId = accountId,
         categoryId = categoryId,
-        billingCycle = `in`.bankit.core.model.SubscriptionBillingCycle.valueOf(billingCycle),
+        billingCycle =
+            `in`.bankit.core.model.SubscriptionBillingCycle
+                .valueOf(billingCycle),
         amount = Money(amountMinor, CurrencyCode.of(currency)),
         nextRenewalDateEpochMillis = nextRenewalDateEpochMillis,
-        status = `in`.bankit.core.model.SubscriptionStatus.valueOf(status),
+        status =
+            `in`.bankit.core.model.SubscriptionStatus
+                .valueOf(status),
         confidenceScore = confidenceScore,
         reminderDaysBefore = reminderDaysBefore,
         notes = notes,
@@ -494,19 +510,27 @@ fun InsightStateEntity.toDomain(): `in`.bankit.core.model.FinancialInsight {
     val basis: `in`.bankit.core.model.InsightBasis =
         if (basisJson.isNotBlank()) {
             runCatching { json.decodeFromString<`in`.bankit.core.model.InsightBasis>(basisJson) }
-                .getOrDefault(`in`.bankit.core.model.InsightBasis(metricName = "N/A", formulaDescription = "N/A"))
+                .getOrDefault(
+                    `in`.bankit.core.model
+                        .InsightBasis(metricName = "N/A", formulaDescription = "N/A"),
+                )
         } else {
-            `in`.bankit.core.model.InsightBasis(metricName = "N/A", formulaDescription = "N/A")
+            `in`.bankit.core.model
+                .InsightBasis(metricName = "N/A", formulaDescription = "N/A")
         }
 
     return `in`.bankit.core.model.FinancialInsight(
         id = id,
-        type = `in`.bankit.core.model.InsightType.valueOf(type),
+        type =
+            `in`.bankit.core.model.InsightType
+                .valueOf(type),
         title = title,
         message = message,
         explanation = explanation,
         basis = basis,
-        severity = `in`.bankit.core.model.InsightSeverity.valueOf(severity),
+        severity =
+            `in`.bankit.core.model.InsightSeverity
+                .valueOf(severity),
         confidenceScore = confidenceScore,
         isDismissed = isDismissed,
         isActioned = isActioned,
@@ -678,5 +702,3 @@ fun SyncConflict.toEntity(): SyncConflictEntity =
         resolvedAtEpochMillis = resolvedAtEpochMillis,
         resolutionChoice = resolutionChoice?.name,
     )
-
-

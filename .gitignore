@@ -11,3 +11,6 @@ captures/
 *.jks
 *.keystore
 keystore.properties
+keystore_base64.txt
+*keystore*.txt
+.kotlin/

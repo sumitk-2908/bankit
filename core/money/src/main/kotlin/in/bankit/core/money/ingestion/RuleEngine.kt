@@ -9,7 +9,6 @@ import `in`.bankit.core.model.RuleConditionType
 import `in`.bankit.core.model.TransactionType
 
 object RuleEngine {
-
     fun applyRules(
         candidate: ImportCandidate,
         rules: List<Rule>,
@@ -36,33 +35,34 @@ object RuleEngine {
         if (conditions.isEmpty()) return false
 
         for (condition in conditions) {
-            val matches = when (condition.type) {
-                RuleConditionType.DESCRIPTION_CONTAINS -> {
-                    record.description.contains(condition.value, ignoreCase = true)
-                }
-                RuleConditionType.DESCRIPTION_EQUALS -> {
-                    record.description.equals(condition.value, ignoreCase = true)
-                }
-                RuleConditionType.DESCRIPTION_REGEX -> {
-                    try {
-                        Regex(condition.value, RegexOption.IGNORE_CASE).containsMatchIn(record.description)
-                    } catch (_: Exception) {
-                        false
+            val matches =
+                when (condition.type) {
+                    RuleConditionType.DESCRIPTION_CONTAINS -> {
+                        record.description.contains(condition.value, ignoreCase = true)
+                    }
+                    RuleConditionType.DESCRIPTION_EQUALS -> {
+                        record.description.equals(condition.value, ignoreCase = true)
+                    }
+                    RuleConditionType.DESCRIPTION_REGEX -> {
+                        try {
+                            Regex(condition.value, RegexOption.IGNORE_CASE).containsMatchIn(record.description)
+                        } catch (_: Exception) {
+                            false
+                        }
+                    }
+                    RuleConditionType.AMOUNT_EQUALS -> {
+                        val targetMinor = condition.value.toLongOrNull()
+                        targetMinor != null && record.amount.minorUnits == targetMinor
+                    }
+                    RuleConditionType.AMOUNT_BETWEEN -> {
+                        val minMinor = condition.value.toLongOrNull() ?: 0L
+                        val maxMinor = condition.secondaryValue?.toLongOrNull() ?: Long.MAX_VALUE
+                        record.amount.minorUnits in minMinor..maxMinor
+                    }
+                    RuleConditionType.SOURCE_ACCOUNT_EQUALS -> {
+                        targetAccountId == condition.value
                     }
                 }
-                RuleConditionType.AMOUNT_EQUALS -> {
-                    val targetMinor = condition.value.toLongOrNull()
-                    targetMinor != null && record.amount.minorUnits == targetMinor
-                }
-                RuleConditionType.AMOUNT_BETWEEN -> {
-                    val minMinor = condition.value.toLongOrNull() ?: 0L
-                    val maxMinor = condition.secondaryValue?.toLongOrNull() ?: Long.MAX_VALUE
-                    record.amount.minorUnits in minMinor..maxMinor
-                }
-                RuleConditionType.SOURCE_ACCOUNT_EQUALS -> {
-                    targetAccountId == condition.value
-                }
-            }
 
             if (!matches) {
                 return false
@@ -91,7 +91,8 @@ object RuleEngine {
                         val newType = TransactionType.valueOf(action.targetIdOrValue)
                         val updatedRecord = updatedCandidate.parsedRecord.copy(type = newType)
                         updatedCandidate = updatedCandidate.copy(parsedRecord = updatedRecord)
-                    } catch (_: Exception) {}
+                    } catch (_: Exception) {
+                    }
                 }
                 RuleActionType.APPEND_NOTES -> {
                     val existingNotes = updatedCandidate.notes.orEmpty()

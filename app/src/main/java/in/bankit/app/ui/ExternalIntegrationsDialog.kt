@@ -1,7 +1,6 @@
 package `in`.bankit.app.ui
 
 import androidx.compose.animation.AnimatedVisibility
-import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -17,25 +16,20 @@ import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.items
-import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
 import androidx.compose.material.icons.filled.Delete
-import androidx.compose.material.icons.filled.Devices
 import androidx.compose.material.icons.filled.Info
 import androidx.compose.material.icons.filled.Lock
 import androidx.compose.material.icons.filled.Refresh
-import androidx.compose.material.icons.filled.Security
-import androidx.compose.material.icons.filled.Sync
 import androidx.compose.material.icons.filled.Warning
 import androidx.compose.material3.Button
 import androidx.compose.material3.ButtonDefaults
 import androidx.compose.material3.Card
 import androidx.compose.material3.CardDefaults
-import androidx.compose.material3.CircularProgressIndicator
 import androidx.compose.material3.DropdownMenuItem
 import androidx.compose.material3.ExperimentalMaterial3Api
 import androidx.compose.material3.ExposedDropdownMenuBox
@@ -69,7 +63,6 @@ import androidx.compose.ui.window.Dialog
 import androidx.compose.ui.window.DialogProperties
 import `in`.bankit.app.MainViewModel
 import `in`.bankit.core.model.ConflictResolutionChoice
-import `in`.bankit.core.model.ConflictStatus
 import `in`.bankit.core.model.ConsentArtifact
 import `in`.bankit.core.model.ConsentStatus
 import `in`.bankit.core.model.DeviceTrustState
@@ -99,17 +92,19 @@ fun ExternalIntegrationsDialog(
         properties = DialogProperties(usePlatformDefaultWidth = false),
     ) {
         Surface(
-            modifier = Modifier
-                .fillMaxWidth(0.95f)
-                .fillMaxHeight(0.92f)
-                .clip(RoundedCornerShape(24.dp)),
+            modifier =
+                Modifier
+                    .fillMaxWidth(0.95f)
+                    .fillMaxHeight(0.92f)
+                    .clip(RoundedCornerShape(24.dp)),
             color = MaterialTheme.colorScheme.surface,
             tonalElevation = 6.dp,
         ) {
             Column(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .padding(20.dp),
+                modifier =
+                    Modifier
+                        .fillMaxSize()
+                        .padding(20.dp),
             ) {
                 // Header
                 Row(
@@ -118,13 +113,28 @@ fun ExternalIntegrationsDialog(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "External Integrations",
+                                style = MaterialTheme.typography.headlineSmall,
+                                fontWeight = FontWeight.Bold,
+                            )
+                            Spacer(modifier = Modifier.width(8.dp))
+                            Surface(
+                                shape = RoundedCornerShape(6.dp),
+                                color = MaterialTheme.colorScheme.tertiaryContainer,
+                            ) {
+                                Text(
+                                    text = "SANDBOX PREVIEW",
+                                    modifier = Modifier.padding(horizontal = 6.dp, vertical = 2.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onTertiaryContainer,
+                                )
+                            }
+                        }
                         Text(
-                            text = "External Integrations",
-                            style = MaterialTheme.typography.headlineSmall,
-                            fontWeight = FontWeight.Bold,
-                        )
-                        Text(
-                            text = "Pilot integrations with Zero-Knowledge & consent guarantees",
+                            text = "Pilot integrations with Zero-Knowledge guarantees (Simulated on-device; 100% offline)",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -139,17 +149,20 @@ fun ExternalIntegrationsDialog(
                 // Status Banner (if any)
                 AnimatedVisibility(visible = syncStatusMessage != null) {
                     Card(
-                        modifier = Modifier
-                            .fillMaxWidth()
-                            .padding(bottom = 8.dp),
-                        colors = CardDefaults.cardColors(
-                            containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
-                        ),
+                        modifier =
+                            Modifier
+                                .fillMaxWidth()
+                                .padding(bottom = 8.dp),
+                        colors =
+                            CardDefaults.cardColors(
+                                containerColor = MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.7f),
+                            ),
                     ) {
                         Row(
-                            modifier = Modifier
-                                .fillMaxWidth()
-                                .padding(12.dp),
+                            modifier =
+                                Modifier
+                                    .fillMaxWidth()
+                                    .padding(12.dp),
                             verticalAlignment = Alignment.CenterVertically,
                             horizontalArrangement = Arrangement.SpaceBetween,
                         ) {
@@ -198,7 +211,7 @@ fun ExternalIntegrationsDialog(
                             text = {
                                 Row(verticalAlignment = Alignment.CenterVertically) {
                                     Icon(
-                                        imageVector = if (index == 0) Icons.Default.Security else Icons.Default.Sync,
+                                        imageVector = if (index == 0) Icons.Default.Lock else Icons.Default.Refresh,
                                         contentDescription = null,
                                         modifier = Modifier.size(16.dp),
                                     )
@@ -214,25 +227,27 @@ fun ExternalIntegrationsDialog(
 
                 // Content
                 when (selectedTab) {
-                    0 -> AccountAggregatorTabContent(
-                        consents = consents,
-                        onRequestConsent = { prov, fip, inst, acc, purp, start, end, exp ->
-                            viewModel.requestAaConsent(prov, fip, inst, acc, purp, start, end, exp)
-                        },
-                        onRevokeConsent = { id -> viewModel.revokeAaConsent(id) },
-                        onDeleteConsent = { id -> viewModel.deleteConsent(id) },
-                        onFetchData = { id -> viewModel.fetchAndIngestAaData(id) },
-                    )
-                    1 -> E2EESyncTabContent(
-                        syncDevices = syncDevices,
-                        conflicts = conflicts,
-                        lastReport = lastSyncReport,
-                        onPairDevice = { name -> viewModel.registerSyncDevice(name) },
-                        onRevokeDevice = { id -> viewModel.revokeSyncDevice(id) },
-                        onDeleteDevice = { id -> viewModel.deleteSyncDevice(id) },
-                        onTriggerSync = { viewModel.triggerE2EESync() },
-                        onResolveConflict = { id, choice -> viewModel.resolveSyncConflict(id, choice) },
-                    )
+                    0 ->
+                        AccountAggregatorTabContent(
+                            consents = consents,
+                            onRequestConsent = { prov, fip, inst, acc, purp, start, end, exp ->
+                                viewModel.requestAaConsent(prov, fip, inst, acc, purp, start, end, exp)
+                            },
+                            onRevokeConsent = { id -> viewModel.revokeAaConsent(id) },
+                            onDeleteConsent = { id -> viewModel.deleteConsent(id) },
+                            onFetchData = { id -> viewModel.fetchAndIngestAaData(id) },
+                        )
+                    1 ->
+                        E2EESyncTabContent(
+                            syncDevices = syncDevices,
+                            conflicts = conflicts,
+                            lastReport = lastSyncReport,
+                            onPairDevice = { name -> viewModel.registerSyncDevice(name) },
+                            onRevokeDevice = { id -> viewModel.revokeSyncDevice(id) },
+                            onDeleteDevice = { id -> viewModel.deleteSyncDevice(id) },
+                            onTriggerSync = { viewModel.triggerE2EESync() },
+                            onResolveConflict = { id, choice -> viewModel.resolveSyncConflict(id, choice) },
+                        )
                 }
             }
         }
@@ -243,19 +258,29 @@ fun ExternalIntegrationsDialog(
 @Composable
 private fun AccountAggregatorTabContent(
     consents: List<ConsentArtifact>,
-    onRequestConsent: (provider: String, fip: String, institution: String, maskedAcc: String?, purpose: String, start: Long, end: Long, expire: Long) -> Unit,
+    onRequestConsent: (
+        provider: String,
+        fip: String,
+        institution: String,
+        maskedAcc: String?,
+        purpose: String,
+        start: Long,
+        end: Long,
+        expire: Long,
+    ) -> Unit,
     onRevokeConsent: (consentId: String) -> Unit,
     onDeleteConsent: (consentId: String) -> Unit,
     onFetchData: (consentId: String) -> Unit,
 ) {
     var showRequestForm by remember { mutableStateOf(false) }
 
-    val institutions = listOf(
-        "State Bank of India" to "FIP-SBI",
-        "HDFC Bank" to "FIP-HDFC",
-        "ICICI Bank" to "FIP-ICICI",
-        "Axis Bank" to "FIP-AXIS",
-    )
+    val institutions =
+        listOf(
+            "State Bank of India" to "FIP-SBI",
+            "HDFC Bank" to "FIP-HDFC",
+            "ICICI Bank" to "FIP-ICICI",
+            "Axis Bank" to "FIP-AXIS",
+        )
     val providers = listOf("SETU", "FINVU", "ONEMONEY", "ANUMATI")
 
     var selectedInstitution by remember { mutableStateOf(institutions[0]) }
@@ -281,20 +306,38 @@ private fun AccountAggregatorTabContent(
                     verticalAlignment = Alignment.CenterVertically,
                 ) {
                     Icon(
-                        Icons.Default.Security,
+                        Icons.Default.Lock,
                         contentDescription = null,
                         tint = MaterialTheme.colorScheme.primary,
                         modifier = Modifier.size(28.dp),
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "ReBIT / RBI Consent Architecture",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = "MOCK SIMULATOR",
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
                         Text(
-                            text = "ReBIT / RBI Consent Architecture",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = "Consent is verifiable, purpose-limited, and instantly revocable. Data is decrypted locally on-device without passing through third-party servers.",
+                            text =
+                                "Demonstrates ReBIT verifiable consent lifecycles against simulated sandbox financial institutions. " +
+                                    "Bankit has zero internet permissions and does not connect to live NBFC Account Aggregators.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -360,9 +403,10 @@ private fun AccountAggregatorTabContent(
                                 readOnly = true,
                                 label = { Text("Financial Information Provider (FIP)") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = institutionExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor()
-                                    .fillMaxWidth(),
+                                modifier =
+                                    Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth(),
                             )
                             ExposedDropdownMenu(
                                 expanded = institutionExpanded,
@@ -392,9 +436,10 @@ private fun AccountAggregatorTabContent(
                                 readOnly = true,
                                 label = { Text("AA Provider Handle") },
                                 trailingIcon = { ExposedDropdownMenuDefaults.TrailingIcon(expanded = providerExpanded) },
-                                modifier = Modifier
-                                    .menuAnchor()
-                                    .fillMaxWidth(),
+                                modifier =
+                                    Modifier
+                                        .menuAnchor()
+                                        .fillMaxWidth(),
                             )
                             ExposedDropdownMenu(
                                 expanded = providerExpanded,
@@ -461,9 +506,10 @@ private fun AccountAggregatorTabContent(
         if (consents.isEmpty() && !showRequestForm) {
             item {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -496,12 +542,13 @@ private fun ConsentCard(
     val isActive = consent.status == ConsentStatus.ACTIVE
     val dateFormat = SimpleDateFormat("dd MMM yyyy", Locale.getDefault())
 
-    val statusColor = when (consent.status) {
-        ConsentStatus.ACTIVE -> Color(0xFF2E7D32) // Green
-        ConsentStatus.REVOKED -> Color(0xFFC62828) // Red
-        ConsentStatus.EXPIRED -> Color(0xFFEF6C00) // Orange
-        ConsentStatus.PAUSED -> Color(0xFF1565C0) // Blue
-    }
+    val statusColor =
+        when (consent.status) {
+            ConsentStatus.ACTIVE -> Color(0xFF2E7D32) // Green
+            ConsentStatus.REVOKED -> Color(0xFFC62828) // Red
+            ConsentStatus.EXPIRED -> Color(0xFFEF6C00) // Orange
+            ConsentStatus.PENDING -> Color(0xFF1565C0) // Blue
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -557,7 +604,9 @@ private fun ConsentCard(
                 horizontalArrangement = Arrangement.SpaceBetween,
             ) {
                 Text(
-                    text = "Range: ${dateFormat.format(Date(consent.dataRangeStartEpochMillis))} - ${dateFormat.format(Date(consent.dataRangeEndEpochMillis))}",
+                    text = "Range: ${dateFormat.format(
+                        Date(consent.dataRangeStartEpochMillis),
+                    )} - ${dateFormat.format(Date(consent.dataRangeEndEpochMillis))}",
                     style = MaterialTheme.typography.labelSmall,
                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                 )
@@ -654,13 +703,31 @@ private fun E2EESyncTabContent(
                     )
                     Spacer(modifier = Modifier.width(12.dp))
                     Column {
+                        Row(verticalAlignment = Alignment.CenterVertically) {
+                            Text(
+                                text = "Zero-Knowledge Multi-Device Sync",
+                                fontWeight = FontWeight.Bold,
+                                style = MaterialTheme.typography.titleSmall,
+                            )
+                            Spacer(modifier = Modifier.width(6.dp))
+                            Surface(
+                                shape = RoundedCornerShape(4.dp),
+                                color = MaterialTheme.colorScheme.secondaryContainer,
+                            ) {
+                                Text(
+                                    text = "LOCAL SIMULATION",
+                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 1.dp),
+                                    style = MaterialTheme.typography.labelSmall,
+                                    fontSize = 9.sp,
+                                    fontWeight = FontWeight.Bold,
+                                    color = MaterialTheme.colorScheme.onSecondaryContainer,
+                                )
+                            }
+                        }
                         Text(
-                            text = "Zero-Knowledge Multi-Device Sync",
-                            fontWeight = FontWeight.Bold,
-                            style = MaterialTheme.typography.titleSmall,
-                        )
-                        Text(
-                            text = "End-to-End Encrypted (AES-256-GCM + HKDF). Mutated records and tombstones are encrypted before relaying. No server can decrypt your ledger.",
+                            text =
+                                "End-to-End Encrypted (AES-256-GCM + HKDF). Mutated records and tombstones " +
+                                    "are tested via local loopback simulation. Bankit requires zero cloud sync servers.",
                             style = MaterialTheme.typography.bodySmall,
                             color = MaterialTheme.colorScheme.onSurfaceVariant,
                         )
@@ -699,7 +766,7 @@ private fun E2EESyncTabContent(
                         }
 
                         Button(onClick = onTriggerSync) {
-                            Icon(Icons.Default.Sync, contentDescription = null, modifier = Modifier.size(16.dp))
+                            Icon(Icons.Default.Refresh, contentDescription = null, modifier = Modifier.size(16.dp))
                             Spacer(modifier = Modifier.width(6.dp))
                             Text("Sync Now")
                         }
@@ -707,7 +774,9 @@ private fun E2EESyncTabContent(
 
                     lastReport?.let { rep ->
                         Text(
-                            text = "Last Report: Pulled ${rep.changesPulledCount} changes, Applied ${rep.tombstonesAppliedCount} tombstones, Conflicts: ${rep.conflictsDetectedCount}",
+                            text =
+                                "Last Report: Pulled ${rep.changesPulledCount} changes, Applied ${rep.tombstonesAppliedCount} " +
+                                    "tombstones, Conflicts: ${rep.conflictsDetectedCount}",
                             style = MaterialTheme.typography.labelSmall,
                             color = MaterialTheme.colorScheme.primary,
                         )
@@ -796,7 +865,7 @@ private fun E2EESyncTabContent(
                             enabled = newDeviceName.isNotBlank(),
                             modifier = Modifier.fillMaxWidth(),
                         ) {
-                            Icon(Icons.Default.Devices, contentDescription = null, modifier = Modifier.size(18.dp))
+                            Icon(Icons.Default.Add, contentDescription = null, modifier = Modifier.size(18.dp))
                             Spacer(modifier = Modifier.width(8.dp))
                             Text("Generate Cryptographic Keypair & Pair")
                         }
@@ -809,9 +878,10 @@ private fun E2EESyncTabContent(
         if (syncDevices.isEmpty() && !showPairForm) {
             item {
                 Box(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .padding(32.dp),
+                    modifier =
+                        Modifier
+                            .fillMaxWidth()
+                            .padding(32.dp),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -822,11 +892,11 @@ private fun E2EESyncTabContent(
                 }
             }
         } else {
-            items(syncDevices, key = { it.id }) { dev ->
+            items(syncDevices, key = { it.deviceId }) { dev ->
                 DeviceCard(
                     device = dev,
-                    onRevoke = { onRevokeDevice(dev.id) },
-                    onDelete = { onDeleteDevice(dev.id) },
+                    onRevoke = { onRevokeDevice(dev.deviceId) },
+                    onDelete = { onDeleteDevice(dev.deviceId) },
                 )
             }
         }

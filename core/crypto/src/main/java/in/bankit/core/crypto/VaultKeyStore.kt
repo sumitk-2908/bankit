@@ -36,6 +36,7 @@ class VaultKeyStore(
             writeEnvelope(cipher.iv, ciphertext)
             databaseKey
         } catch (error: Exception) {
+            android.util.Log.e("Bankit", "VaultKeyStore.createDatabaseKey failed", error)
             databaseKey.fill(0)
             runCatching(::destroy).exceptionOrNull()?.let(error::addSuppressed)
             throw error
@@ -71,8 +72,10 @@ class VaultKeyStore(
                 ciphertext.fill(0)
             }
         } catch (error: VaultKeyIntegrityException) {
+            android.util.Log.e("Bankit", "VaultKeyStore.unlockDatabaseKey integrity error", error)
             throw error
         } catch (error: Exception) {
+            android.util.Log.e("Bankit", "VaultKeyStore.unlockDatabaseKey generic error", error)
             throw VaultKeyIntegrityException(error)
         } finally {
             envelope.fill(0)

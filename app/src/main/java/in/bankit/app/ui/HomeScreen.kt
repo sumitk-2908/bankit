@@ -48,7 +48,6 @@ import `in`.bankit.core.model.MonthComparison
 import `in`.bankit.core.model.Transaction
 import `in`.bankit.core.model.TransactionType
 import `in`.bankit.core.model.UpcomingPayment
-import `in`.bankit.core.model.UpcomingPaymentType
 import java.text.SimpleDateFormat
 import java.util.Date
 import java.util.Locale
@@ -58,18 +57,18 @@ fun HomeScreen(
     summary: FinanceSummary,
     accounts: List<Account>,
     recentTransactions: List<Transaction>,
-    insights: List<FinancialInsight> = emptyList(),
-    upcomingPayments: List<UpcomingPayment> = emptyList(),
-    monthComparison: MonthComparison? = null,
     isMasked: Boolean,
     onToggleMask: () -> Unit,
     onAddTransactionClick: () -> Unit,
     onAddAccountClick: () -> Unit,
     onViewAllTransactions: () -> Unit,
+    modifier: Modifier = Modifier,
+    insights: List<FinancialInsight> = emptyList(),
+    upcomingPayments: List<UpcomingPayment> = emptyList(),
+    monthComparison: MonthComparison? = null,
     onOpenTrendsClick: () -> Unit = {},
     onOpenInsightBasis: (FinancialInsight) -> Unit = {},
     onDismissInsight: (String) -> Unit = {},
-    modifier: Modifier = Modifier,
 ) {
     LazyColumn(
         modifier = modifier.fillMaxSize(),
@@ -121,7 +120,6 @@ fun HomeScreen(
         )
     }
 }
-
 
 private fun LazyListScope.accountsSection(
     accounts: List<Account>,
@@ -294,11 +292,12 @@ private fun HomeInsightBanner(
     onOpenBasis: () -> Unit,
     onDismiss: () -> Unit,
 ) {
-    val containerColor = when (insight.severity) {
-        InsightSeverity.WARNING, InsightSeverity.CRITICAL -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-        InsightSeverity.POSITIVE -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
-        InsightSeverity.INFO -> MaterialTheme.colorScheme.surfaceVariant
-    }
+    val containerColor =
+        when (insight.severity) {
+            InsightSeverity.WARNING, InsightSeverity.CRITICAL -> MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+            InsightSeverity.POSITIVE -> MaterialTheme.colorScheme.primaryContainer.copy(alpha = 0.5f)
+            InsightSeverity.INFO -> MaterialTheme.colorScheme.surfaceVariant
+        }
 
     Card(
         modifier = Modifier.fillMaxWidth(),
@@ -366,13 +365,15 @@ private fun UpcomingPaymentsSection(
                 Card(
                     modifier = Modifier.width(180.dp),
                     shape = RoundedCornerShape(14.dp),
-                    colors = CardDefaults.cardColors(
-                        containerColor = if (payment.isOverdue) {
-                            MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
-                        } else {
-                            MaterialTheme.colorScheme.surfaceVariant
-                        }
-                    ),
+                    colors =
+                        CardDefaults.cardColors(
+                            containerColor =
+                                if (payment.isOverdue) {
+                                    MaterialTheme.colorScheme.errorContainer.copy(alpha = 0.5f)
+                                } else {
+                                    MaterialTheme.colorScheme.surfaceVariant
+                                },
+                        ),
                 ) {
                     Column(
                         modifier = Modifier.padding(14.dp),
@@ -384,12 +385,13 @@ private fun UpcomingPaymentsSection(
                             isMasked = isMasked,
                             style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Bold),
                         )
-                        val dueText = when {
-                            payment.isOverdue -> "Overdue"
-                            payment.daysRemaining == 0 -> "Due Today"
-                            payment.daysRemaining == 1 -> "Due Tomorrow"
-                            else -> "Due in ${payment.daysRemaining} days"
-                        }
+                        val dueText =
+                            when {
+                                payment.isOverdue -> "Overdue"
+                                payment.daysRemaining == 0 -> "Due Today"
+                                payment.daysRemaining == 1 -> "Due Tomorrow"
+                                else -> "Due in ${payment.daysRemaining} days"
+                            }
                         Text(
                             dueText,
                             style = MaterialTheme.typography.labelSmall,
@@ -500,7 +502,14 @@ private fun CashFlowCard(
                     Text(
                         text = "vs Last Month: $sign${"%.1f".format(monthComparison.expenseDeltaPercentage)}% spend",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (monthComparison.expenseDeltaPercentage > 0) MaterialTheme.colorScheme.negative else MaterialTheme.colorScheme.positive,
+                        color =
+                            if (monthComparison.expenseDeltaPercentage >
+                                0
+                            ) {
+                                MaterialTheme.colorScheme.negative
+                            } else {
+                                MaterialTheme.colorScheme.positive
+                            },
                         fontWeight = FontWeight.Medium,
                     )
                     TextButton(onClick = onOpenTrendsClick) {
@@ -511,7 +520,6 @@ private fun CashFlowCard(
         }
     }
 }
-
 
 @Composable
 private fun AccountSummaryChip(

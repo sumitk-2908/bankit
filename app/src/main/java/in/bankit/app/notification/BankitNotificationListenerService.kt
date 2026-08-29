@@ -10,7 +10,6 @@ import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 
 class BankitNotificationListenerService : NotificationListenerService() {
-
     override fun onNotificationPosted(sbn: StatusBarNotification?) {
         if (sbn == null) return
 
@@ -30,12 +29,13 @@ class BankitNotificationListenerService : NotificationListenerService() {
         val combinedText = bigText ?: text
 
         // 3. Parse in-memory financial data
-        val parsed = NotificationFinanceParser.parseNotification(
-            packageName = packageName,
-            title = title,
-            text = combinedText,
-            timestampEpochMillis = sbn.postTime,
-        )
+        val parsed =
+            NotificationFinanceParser.parseNotification(
+                packageName = packageName,
+                title = title,
+                text = combinedText,
+                timestampEpochMillis = sbn.postTime,
+            )
 
         // 4. If financial, stage in memory
         if (parsed != null) {

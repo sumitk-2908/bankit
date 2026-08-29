@@ -124,6 +124,9 @@ interface TransactionDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertLegs(legs: List<TransactionLegEntity>)
 
+    @Query("SELECT * FROM transaction_legs WHERE transactionId = :transactionId")
+    suspend fun getLegsForTransaction(transactionId: String): List<TransactionLegEntity>
+
     @Query("DELETE FROM transaction_legs WHERE transactionId = :transactionId")
     suspend fun deleteLegsForTransaction(transactionId: String)
 
@@ -342,7 +345,10 @@ interface RecurringSeriesDao {
     suspend fun update(series: RecurringSeriesEntity)
 
     @Query("UPDATE recurring_series SET status = :status WHERE id = :id")
-    suspend fun updateStatus(id: String, status: String)
+    suspend fun updateStatus(
+        id: String,
+        status: String,
+    )
 
     @Query("DELETE FROM recurring_series WHERE id = :id")
     suspend fun delete(id: String)
@@ -372,7 +378,10 @@ interface SubscriptionDao {
     suspend fun update(sub: SubscriptionEntity)
 
     @Query("UPDATE subscriptions SET status = :status WHERE id = :id")
-    suspend fun updateStatus(id: String, status: String)
+    suspend fun updateStatus(
+        id: String,
+        status: String,
+    )
 
     @Query("DELETE FROM subscriptions WHERE id = :id")
     suspend fun delete(id: String)
@@ -411,7 +420,10 @@ interface AnalyticsCacheDao {
     suspend fun getCache(cacheKey: String): AnalyticsCacheEntity?
 
     @Query("SELECT * FROM analytics_cache WHERE periodKey = :periodKey AND currency = :currency")
-    suspend fun getCacheByPeriod(periodKey: String, currency: String): AnalyticsCacheEntity?
+    suspend fun getCacheByPeriod(
+        periodKey: String,
+        currency: String,
+    ): AnalyticsCacheEntity?
 
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertCache(cache: AnalyticsCacheEntity)
@@ -444,10 +456,16 @@ interface ConsentArtifactDao {
     suspend fun update(consent: ConsentArtifactEntity)
 
     @Query("UPDATE consent_artifacts SET status = 'REVOKED', revokedAtEpochMillis = :revokedAtEpochMillis WHERE id = :id")
-    suspend fun revokeConsent(id: String, revokedAtEpochMillis: Long)
+    suspend fun revokeConsent(
+        id: String,
+        revokedAtEpochMillis: Long,
+    )
 
     @Query("UPDATE consent_artifacts SET status = :status WHERE id = :id")
-    suspend fun updateStatus(id: String, status: String)
+    suspend fun updateStatus(
+        id: String,
+        status: String,
+    )
 
     @Query("DELETE FROM consent_artifacts WHERE id = :id")
     suspend fun delete(id: String)
@@ -474,7 +492,10 @@ interface SyncDeviceDao {
     suspend fun update(device: SyncDeviceEntity)
 
     @Query("UPDATE sync_devices SET lastSeenEpochMillis = :lastSeenEpochMillis WHERE deviceId = :deviceId")
-    suspend fun updateLastSeen(deviceId: String, lastSeenEpochMillis: Long)
+    suspend fun updateLastSeen(
+        deviceId: String,
+        lastSeenEpochMillis: Long,
+    )
 
     @Query("UPDATE sync_devices SET isRevoked = 1, trustState = 'UNTRUSTED' WHERE deviceId = :deviceId")
     suspend fun revokeDevice(deviceId: String)
@@ -528,7 +549,10 @@ interface SyncTombstoneDao {
     suspend fun insertAll(tombstones: List<SyncTombstoneEntity>)
 
     @Query("SELECT COUNT(*) FROM sync_tombstones WHERE entityType = :entityType AND entityId = :entityId")
-    suspend fun isTombstoned(entityType: String, entityId: String): Int
+    suspend fun isTombstoned(
+        entityType: String,
+        entityId: String,
+    ): Int
 
     @Query("DELETE FROM sync_tombstones WHERE id = :id")
     suspend fun delete(id: String)
@@ -551,7 +575,10 @@ interface SyncConflictDao {
     @Insert(onConflict = OnConflictStrategy.REPLACE)
     suspend fun insertAll(conflicts: List<SyncConflictEntity>)
 
-    @Query("UPDATE sync_conflicts SET status = :status, resolvedAtEpochMillis = :resolvedAtEpochMillis, resolutionChoice = :resolutionChoice WHERE id = :id")
+    @Query(
+        "UPDATE sync_conflicts SET status = :status, resolvedAtEpochMillis = :resolvedAtEpochMillis, " +
+            "resolutionChoice = :resolutionChoice WHERE id = :id",
+    )
     suspend fun resolveConflict(
         id: String,
         status: String,
@@ -562,4 +589,3 @@ interface SyncConflictDao {
     @Query("DELETE FROM sync_conflicts WHERE id = :id")
     suspend fun delete(id: String)
 }
-
