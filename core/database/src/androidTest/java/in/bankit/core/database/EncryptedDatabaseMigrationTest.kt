@@ -41,7 +41,7 @@ class EncryptedDatabaseMigrationTest {
             try {
                 val dao = database.vaultMetadataDao()
 
-                assertEquals(1, dao.get()?.schemaVersion)
+                assertEquals(BankitDatabase.SCHEMA_VERSION, dao.get()?.schemaVersion)
                 assertEquals(CREATED_AT_MILLIS, dao.get()?.createdAtEpochMillis)
                 assertEquals(PhaseZeroCanaryEntity.VALUE, dao.getCanary()?.value)
                 assertTrue(database.openHelper.writableDatabase.isWriteAheadLoggingEnabled)
