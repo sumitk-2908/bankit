@@ -33,7 +33,7 @@ class EncryptedDatabaseMigrationTest {
     }
 
     @Test
-    fun `migration from version one preserves metadata and creates canary`() =
+    fun migrationFromVersionOnePreservesMetadataAndCreatesCanary() =
         runBlocking {
             createVersionOneDatabase()
 

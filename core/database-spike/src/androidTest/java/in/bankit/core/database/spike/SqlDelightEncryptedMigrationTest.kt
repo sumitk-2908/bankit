@@ -32,7 +32,7 @@ class SqlDelightEncryptedMigrationTest {
     }
 
     @Test
-    fun `encrypted additive and transforming migrations preserve data`() {
+    fun encryptedAdditiveAndTransformingMigrationsPreserveData() {
         EncryptedBenchmarkFixture.createVersionOne(
             context = context,
             databaseName = DATABASE_NAME,

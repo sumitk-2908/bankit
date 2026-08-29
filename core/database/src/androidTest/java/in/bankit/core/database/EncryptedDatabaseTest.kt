@@ -40,7 +40,7 @@ class EncryptedDatabaseTest {
     }
 
     @Test
-    fun `encrypted room database persists metadata and canary`() =
+    fun encryptedRoomDatabasePersistsMetadataAndCanary() =
         runBlocking {
             val dao = database.vaultMetadataDao()
             dao.insert(
@@ -56,7 +56,7 @@ class EncryptedDatabaseTest {
         }
 
     @Test
-    fun `plaintext sqlite cannot read encrypted database`() {
+    fun plaintextSqliteCannotReadEncryptedDatabase() {
         forceDatabaseOpenAndClose()
 
         assertThrows(Exception::class.java) {
@@ -72,7 +72,7 @@ class EncryptedDatabaseTest {
     }
 
     @Test
-    fun `unrelated sqlcipher key cannot read encrypted database`() =
+    fun unrelatedSqlcipherKeyCannotReadEncryptedDatabase() =
         runBlocking {
             database.vaultMetadataDao().insert(
                 VaultMetadataEntity(
@@ -96,7 +96,7 @@ class EncryptedDatabaseTest {
         }
 
     @Test
-    fun `canary is absent from database sidecar and temporary artifacts`() =
+    fun canaryIsAbsentFromDatabaseSidecarAndTemporaryArtifacts() =
         runBlocking {
             val dao = database.vaultMetadataDao()
             dao.insert(

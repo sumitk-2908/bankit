@@ -39,7 +39,7 @@ class SqlDelightDatabaseBenchmark {
     }
 
     @Test
-    fun `record representative SQLDelight SQLCipher workload`() {
+    fun recordRepresentativeSqlDelightSqlCipherWorkload() {
         lateinit var driver: AndroidSqliteDriver
         lateinit var database: SpikeDatabase
         val coldOpenNanos =

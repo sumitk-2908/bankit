@@ -32,7 +32,7 @@ class RoomEncryptedMigrationTest {
     }
 
     @Test
-    fun `encrypted additive and transforming migrations preserve data`() =
+    fun encryptedAdditiveAndTransformingMigrationsPreserveData() =
         runBlocking {
             EncryptedBenchmarkFixture.createVersionOne(
                 context = context,

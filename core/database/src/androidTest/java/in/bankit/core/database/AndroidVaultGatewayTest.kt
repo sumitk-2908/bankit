@@ -44,13 +44,13 @@ class AndroidVaultGatewayTest {
     }
 
     @Test
-    fun `first launch reports an empty vault`() =
+    fun firstLaunchReportsAnEmptyVault() =
         runBlocking {
             assertEquals(VaultInspection.Empty, gateway.inspect())
         }
 
     @Test
-    fun `create lock and unlock preserves encrypted vault`() =
+    fun createLockAndUnlockPreservesEncryptedVault() =
         runBlocking {
             assertTrue(gateway.create().isSuccess)
             assertEquals(VaultInspection.Ready, gateway.inspect())
@@ -64,7 +64,7 @@ class AndroidVaultGatewayTest {
         }
 
     @Test
-    fun `missing key material requires recovery without deleting database`() =
+    fun missingKeyMaterialRequiresRecoveryWithoutDeletingDatabase() =
         runBlocking {
             assertTrue(gateway.create().isSuccess)
             gateway.lock()
@@ -83,7 +83,7 @@ class AndroidVaultGatewayTest {
         }
 
     @Test
-    fun `key integrity failure is classified as invalidated key material`() =
+    fun keyIntegrityFailureIsClassifiedAsInvalidatedKeyMaterial() =
         runBlocking {
             assertTrue(gateway.create().isSuccess)
             gateway.lock()
@@ -96,7 +96,7 @@ class AndroidVaultGatewayTest {
         }
 
     @Test
-    fun `failed creation removes database artifacts and key material`() =
+    fun failedCreationRemovesDatabaseArtifactsAndKeyMaterial() =
         runBlocking {
             keyStore.createdKey = ByteArray(INVALID_KEY_BYTES)
 

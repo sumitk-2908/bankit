@@ -142,3 +142,17 @@ dependencies {
     androidTestImplementation(platform(libs.androidx.compose.bom))
     androidTestImplementation(libs.androidx.compose.ui.test.junit4)
 }
+
+abstract class PrintVersionTask : DefaultTask() {
+    @get:Input
+    abstract val appVersion: Property<String>
+
+    @TaskAction
+    fun printVersion() {
+        print(appVersion.get())
+    }
+}
+
+tasks.register<PrintVersionTask>("printVersion") {
+    appVersion.set(android.defaultConfig.versionName ?: "0.1.0-alpha01")
+}

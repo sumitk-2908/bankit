@@ -16,37 +16,44 @@ data class PhaseZeroCanaryEntity(
     companion object {
         const val SINGLETON_ID = 1
         val VALUE: String by lazy(LazyThreadSafetyMode.PUBLICATION) {
-            byteArrayOf(
-                66,
-                65,
-                78,
-                75,
-                73,
-                84,
-                95,
-                80,
-                72,
-                65,
-                83,
-                69,
-                48,
-                95,
-                67,
-                65,
-                78,
-                65,
-                82,
-                89,
-                95,
-                55,
-                70,
-                51,
-                65,
-                57,
-                68,
-                50,
-                49,
-            ).toString(Charsets.US_ASCII)
+            val mask = 0x5A
+            val encoded =
+                byteArrayOf(
+                    24,
+                    27,
+                    20,
+                    17,
+                    19,
+                    14,
+                    5,
+                    10,
+                    18,
+                    27,
+                    9,
+                    31,
+                    106,
+                    5,
+                    25,
+                    27,
+                    20,
+                    27,
+                    8,
+                    3,
+                    5,
+                    109,
+                    28,
+                    105,
+                    27,
+                    99,
+                    30,
+                    104,
+                    107,
+                )
+            val decoded = ByteArray(encoded.size)
+            for (i in encoded.indices) {
+                decoded[i] = (encoded[i].toInt() xor mask).toByte()
+            }
+            decoded.toString(Charsets.US_ASCII)
         }
     }
 }

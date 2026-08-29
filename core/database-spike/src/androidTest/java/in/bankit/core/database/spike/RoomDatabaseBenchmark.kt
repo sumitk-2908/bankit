@@ -40,7 +40,7 @@ class RoomDatabaseBenchmark {
     }
 
     @Test
-    fun `record representative Room SQLCipher workload`() =
+    fun recordRepresentativeRoomSqlCipherWorkload() =
         runBlocking {
             lateinit var database: RoomBenchmarkDatabase
             val coldOpenNanos =
