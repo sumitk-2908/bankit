@@ -106,6 +106,7 @@ android {
                 "AndroidGradlePluginVersion",
                 "GradleDependency",
                 "ObsoleteSdkInt",
+                "OldTargetApi",
             )
     }
 }

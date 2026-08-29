@@ -403,8 +403,13 @@ class CrossDeviceBackupRestoreMvpTest {
             )
 
         val envelope = backupCrypto.encrypt(payload, passphrase)
-        // Corrupt one character in the middle of ciphertext
-        val tamperedEnvelope = envelope.replaceFirst("A", "B")
+        // Corrupt ciphertext deterministically
+        val tamperedEnvelope =
+            envelope.replace(Regex("""("ciphertextBase64":\s*")([^"]+)""")) { match ->
+                val cipher = match.groupValues[2]
+                val corrupted = if (cipher.startsWith("A")) "B" + cipher.substring(1) else "A" + cipher.substring(1)
+                "${match.groupValues[1]}$corrupted"
+            }
 
         val result =
             runCatching {
