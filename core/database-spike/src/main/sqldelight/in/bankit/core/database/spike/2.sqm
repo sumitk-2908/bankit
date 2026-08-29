@@ -1,0 +1,5 @@
+ALTER TABLE benchmark_entry
+ADD COLUMN normalized_category TEXT NOT NULL DEFAULT '';
+
+UPDATE benchmark_entry
+SET normalized_category = lower(trim(category));

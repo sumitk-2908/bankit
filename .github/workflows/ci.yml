@@ -1,0 +1,202 @@
+name: CI
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ci-${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  dependency-review:
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      pull-requests: write
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Review dependency changes
+        uses: actions/dependency-review-action@da24556b548a50705dd671f47852072ea4c105d9 # v4.7.1
+
+  validate:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify JDK 17
+        run: java -version 2>&1 | grep 'version "17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@07976c6290703d34c16d382cb36445f98bb43b1f # v3.2.2
+      - name: Validate Gradle wrapper
+        uses: gradle/actions/wrapper-validation@06832c7b30a0129d7fb559bcc6e43d26f6374244 # v4.3.1
+      - name: Make Gradle wrapper executable
+        run: chmod +x gradlew
+      - name: Require reviewed dependency integrity files
+        shell: bash
+        run: |
+          metadata=gradle/verification-metadata.xml
+          test -s "$metadata" || {
+            echo "$metadata is missing; generate and review SHA-256 metadata before Phase 0 sign-off." >&2
+            exit 1
+          }
+          grep -q '<verify-metadata>true</verify-metadata>' "$metadata" || {
+            echo "$metadata must verify artifact metadata." >&2
+            exit 1
+          }
+          grep -q '<sha256 ' "$metadata" || {
+            echo "$metadata does not contain SHA-256 checksums." >&2
+            exit 1
+          }
+          if grep -Eq '<(md5|sha1) ' "$metadata"; then
+            echo "$metadata contains a weak checksum algorithm." >&2
+            exit 1
+          fi
+          lockfiles=(
+            gradle.lockfile
+            app/gradle.lockfile
+            core/gradle.lockfile
+            core/crypto/gradle.lockfile
+            core/database/gradle.lockfile
+            core/database-spike/gradle.lockfile
+            core/designsystem/gradle.lockfile
+            core/model/gradle.lockfile
+            core/money/gradle.lockfile
+            core/testing/gradle.lockfile
+            domain/gradle.lockfile
+            domain/vault/gradle.lockfile
+          )
+          for lockfile in "${lockfiles[@]}"; do
+            test -s "$lockfile" || {
+              echo "Required dependency lockfile is missing or empty: $lockfile" >&2
+              exit 1
+            }
+          done
+      - name: Verify dependencies, unit tests, and static checks
+        run: ./gradlew check --dependency-verification=strict --no-daemon --stacktrace
+      - name: Upload validation reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: phase-0-validation-reports
+          path: '**/build/reports/**'
+          if-no-files-found: warn
+
+  connected-security-tests:
+    needs: validate
+    runs-on: ubuntu-24.04
+    timeout-minutes: 45
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify JDK 17
+        run: java -version 2>&1 | grep 'version "17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@07976c6290703d34c16d382cb36445f98bb43b1f # v3.2.2
+      - name: Run encrypted-storage tests on API 35
+        uses: reactivecircus/android-emulator-runner@1dcd0090116d15e7c562f8db72807de5e036a4ed # v2.34.0
+        with:
+          api-level: 35
+          arch: x86_64
+          disable-animations: true
+          script: ./gradlew :core:database:connectedDebugAndroidTest --dependency-verification=strict --no-daemon --stacktrace
+      - name: Upload connected-test reports
+        if: always()
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: phase-0-connected-reports
+          path: core/database/build/reports/androidTests/**
+          if-no-files-found: warn
+
+  release-candidate:
+    needs: [validate, connected-security-tests]
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - name: Check out source
+        uses: actions/checkout@11bd71901bbe5b1630ceea73d27597364c9af683 # v4.2.2
+      - name: Verify JDK 17
+        run: java -version 2>&1 | grep 'version "17'
+      - name: Set up Android SDK
+        uses: android-actions/setup-android@07976c6290703d34c16d382cb36445f98bb43b1f # v3.2.2
+      - name: Build hardened release APK
+        run: ./gradlew :app:assembleRelease --dependency-verification=strict --no-daemon --stacktrace
+      - name: Verify merged release manifest security invariants
+        shell: bash
+        run: |
+          python3 - <<'PY'
+          import glob
+          import sys
+          import xml.etree.ElementTree as ET
+
+          paths = glob.glob("app/build/intermediates/merged_manifests/release/**/AndroidManifest.xml", recursive=True)
+          if len(paths) != 1:
+              raise SystemExit(f"Expected one merged release manifest, found {len(paths)}: {paths}")
+
+          android = "{http://schemas.android.com/apk/res/android}"
+          root = ET.parse(paths[0]).getroot()
+          application = root.find("application")
+          if application is None:
+              raise SystemExit("Merged release manifest has no application element")
+
+          expected = {
+              "allowBackup": "false",
+              "debuggable": "false",
+              "usesCleartextTraffic": "false",
+          }
+          for attribute, value in expected.items():
+              actual = application.get(android + attribute, "false" if attribute == "debuggable" else None)
+              if actual != value:
+                  raise SystemExit(f"Expected android:{attribute}={value}, found {actual}")
+
+          permissions = [node.get(android + "name") for node in root.findall("uses-permission")]
+          if permissions:
+              raise SystemExit(f"Unexpected release permissions: {permissions}")
+
+          components = []
+          for tag in ("activity", "activity-alias", "service", "receiver", "provider"):
+              components.extend((tag, node) for node in application.findall(tag))
+          exported = [(tag, node.get(android + "name")) for tag, node in components if node.get(android + "exported") == "true"]
+          if exported != [("activity", "in.bankit.app.MainActivity")]:
+              raise SystemExit(f"Unexpected exported release components: {exported}")
+
+          launchers = []
+          for tag, node in components:
+              for intent_filter in node.findall("intent-filter"):
+                  actions = {item.get(android + "name") for item in intent_filter.findall("action")}
+                  categories = {item.get(android + "name") for item in intent_filter.findall("category")}
+                  if "android.intent.action.MAIN" in actions and "android.intent.category.LAUNCHER" in categories:
+                      launchers.append((tag, node.get(android + "name")))
+          if launchers != [("activity", "in.bankit.app.MainActivity")]:
+              raise SystemExit(f"Unexpected launcher components: {launchers}")
+
+          print(f"Verified merged release manifest: {paths[0]}")
+          PY
+      - name: Verify canary is absent from release APK
+        shell: bash
+        run: |
+          mkdir -p "$RUNNER_TEMP/bankit-apk"
+          unzip -q app/build/outputs/apk/release/*.apk -d "$RUNNER_TEMP/bankit-apk"
+          if grep -R -a -l 'BANKIT_PHASE0_CANARY_7F3A9D21' "$RUNNER_TEMP/bankit-apk"; then
+            echo "Phase 0 plaintext canary was packaged in the release APK." >&2
+            exit 1
+          fi
+      - name: Generate release checksums
+        run: sha256sum app/build/outputs/apk/release/*.apk app/build/outputs/mapping/release/mapping.txt > app/build/outputs/release-sha256.txt
+      - name: Upload release candidate
+        uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4.6.2
+        with:
+          name: phase-0-release-candidate
+          path: |
+            app/build/outputs/apk/release/*.apk
+            app/build/outputs/mapping/release/mapping.txt
+            app/build/outputs/release-sha256.txt
+          if-no-files-found: error

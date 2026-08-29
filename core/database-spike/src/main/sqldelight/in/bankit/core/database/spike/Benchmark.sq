@@ -1,0 +1,33 @@
+CREATE TABLE benchmark_entry (
+  id INTEGER NOT NULL PRIMARY KEY,
+  posted_at_epoch_millis INTEGER NOT NULL,
+  amount_minor INTEGER NOT NULL,
+  category TEXT NOT NULL,
+  note TEXT,
+  normalized_category TEXT NOT NULL
+);
+
+CREATE INDEX benchmark_entry_posted_at_idx
+ON benchmark_entry(posted_at_epoch_millis);
+
+insertEntry:
+INSERT INTO benchmark_entry(
+  id,
+  posted_at_epoch_millis,
+  amount_minor,
+  category,
+  note,
+  normalized_category
+)
+VALUES (?, ?, ?, ?, ?, ?);
+
+selectById:
+SELECT * FROM benchmark_entry WHERE id = ?;
+
+selectRange:
+SELECT * FROM benchmark_entry
+WHERE posted_at_epoch_millis BETWEEN ? AND ?
+ORDER BY posted_at_epoch_millis;
+
+countEntries:
+SELECT count(*) FROM benchmark_entry;
